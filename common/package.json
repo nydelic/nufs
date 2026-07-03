@@ -1,0 +1,28 @@
+{
+	"name": "@nufs/common",
+	"type": "module",
+	"version": "0.0.1",
+	"author": "Josias Ribi <contact@josias.me> (https://josias.me/)",
+	"license": "UNLICENSED",
+	"scripts": {
+		"test": "vitest",
+		"build": "tsdown",
+		"prepack": "pnpm build",
+		"dev": "tsdown --watch",
+		"check": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"tsdown": "^0.22.3",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	},
+	"files": [
+		"dist",
+		"!dist/**/*.test.*",
+		"!dist/**/*.spec.*"
+	],
+	"exports": {
+		".": "./dist/main.mjs",
+		"./package.json": "./package.json"
+	}
+}

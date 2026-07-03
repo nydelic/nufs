@@ -1,0 +1,41 @@
+{
+	"name": "@nufs/server",
+	"type": "module",
+	"version": "0.0.1",
+	"author": "Josias Ribi <contact@josias.me> (https://josias.me/)",
+	"license": "UNLICENSED",
+	"scripts": {
+		"prepack": "pnpm build",
+		"dev": "tsdown --watch",
+		"build": "tsdown",
+		"check": "tsc --noEmit",
+		"test": "vitest"
+	},
+	"dependencies": {
+		"express": "^5.2.1",
+		"fastq": "^1.20.1",
+		"immer": "^11.1.8",
+		"socket.io": "^4.8.3",
+		"uuid": "catalog:"
+	},
+	"devDependencies": {
+		"@nufs/common": "workspace:*",
+		"@types/express": "^5.0.6",
+		"@types/node": "catalog:",
+		"tsdown": "^0.22.3",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	},
+	"files": [
+		"dist",
+		"!dist/**/*.test.*",
+		"!dist/**/*.spec.*"
+	],
+	"exports": {
+		".": "./dist/main.mjs",
+		"./package.json": "./package.json"
+	},
+	"peerDependencies": {
+		"@nufs/common": "workspace:*"
+	}
+}

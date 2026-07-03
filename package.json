@@ -1,0 +1,17 @@
+{
+	"name": "@nufs/root",
+	"author": "Josias Ribi <contact@josias.me> (https://josias.me/)",
+	"description": "Neat User Flow State (NUFS) is a library for managing user flow state.",
+	"type": "module",
+	"license": "UNLICENSED",
+	"private": true,
+	"main": "index.js",
+	"scripts": {
+		"build": "pnpm --filter \"*\" build",
+		"check": "pnpm --filter \"*\" check",
+		"lint": "pnpm --filter \"*\" lint",
+		"test": "pnpm --filter \"*\" test"
+	},
+	"keywords": [],
+	"packageManager": "pnpm@11.9.0"
+}

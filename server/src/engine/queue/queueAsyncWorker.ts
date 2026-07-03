@@ -1,0 +1,106 @@
+import { cacheStoreInstance, getActiveStoreInstance, type StoreMemoryCache } from './storeCache';
+import type { StoreServer, StoreServerSocket } from '$server/namespace/types/store';
+import { assignCommandHandler } from '../command/assignCommandHandler';
+import type { Stores, StoreId, Command } from '@nufs/common';
+import type { StoreInstance } from '../types/store';
+import { getState } from '../utils/aggregators/getState';
+import type { StoreDefinitions } from '$server/store/storeDefinitions';
+
+// TODO: while not being suepr expensive, check out fastq if there are better ways to attach data to command which is the same for all commands
+// TODO: because all the map obejcts will not change during any command and are memory references
+export type QueueWorkerTask<
+	TStores extends Stores<TStores>,
+	TStoreId extends StoreId<TStores>
+> = {
+	storeDefinitions: StoreDefinitions<TStores>;
+	storeMemoryCache: StoreMemoryCache<TStores>;
+	instanceId: string;
+	storeId: TStoreId;
+	command: Command<TStores, TStoreId>;
+	storeIo: StoreServer<TStores, TStoreId>;
+	socket: StoreServerSocket<TStores, TStoreId>;
+};
+/**
+ * Worker command payload used by the per-store queue.
+ */
+
+/**
+ * Worker function that executes a `Command` for a store instance.
+ *
+ * Responsibilities:
+ * - load the active store instance and its state
+ * - prepare queue metadata
+ * - dispatch the command to the appropriate handler
+ * - broadcast obfuscated state updates to connected clients
+ * - persist and cache the resulting store instance
+ *
+ * NOTE: Some optimizations are left as TODOs (e.g. caching repeated
+ * getState calculations) — see inline TODO comments.
+ */
+export async function queueAsyncWorker<
+	TStores extends Stores<TStores>,
+	TStoreId extends StoreId<TStores>
+>({
+	storeDefinitions,
+	storeMemoryCache,
+	storeId,
+	instanceId,
+	socket,
+	storeIo,
+	command
+}: QueueWorkerTask<TStores, TStoreId>): Promise<StoreInstance<TStores, TStoreId>> {
+	const instance = await getActiveStoreInstance<TStores, TStoreId>(
+		storeDefinitions,
+		storeMemoryCache,
+		storeId,
+		instanceId
+	);
+	const state = getState(instance);
+
+	const user = socket.data.user;
+	const meta = socket.data.meta;
+	if (!user) {
+		throw new Error('Socket does not have a validated user');
+	}
+	if (!meta) {
+		throw new Error('Socket does not have store metadata');
+	}
+	const commandHandlerMap = storeDefinitions[storeId].handlers;
+
+	// run command
+	const stateEvent = await assignCommandHandler(commandHandlerMap, state, meta, command);
+
+	const newInstance: StoreInstance<TStores, TStoreId> = {
+		...instance,
+		events: [...instance.events, stateEvent]
+	};
+
+	// get connected players in the room -> undefined is possible,
+	// because maybe the clients all disconnected due to bad internet -> this will be handeled somewhere else
+	const clients = storeIo.adapter.rooms.get(`store/${instanceId}`);
+
+	if (clients) {
+		clients.forEach((clientId) => {
+			const clientSocket = storeIo.sockets.get(clientId);
+			const clientUser = clientSocket?.data.user;
+			if (clientSocket && clientUser) {
+				// TODO: getState could probably be cached earlier, we probably calculacted it at least once until now
+				const obfuscatedState = storeDefinitions[storeId].aggregators.buildObfuscatedState({
+					targetUser: clientUser,
+					state: getState(newInstance),
+					meta: meta
+				});
+				clientSocket.emit('stateUpdate', obfuscatedState);
+			} else {
+				// weird if we end up here, but maybe during connection state? let's not throw
+			}
+		});
+	}
+
+	// update store in DB
+	await storeDefinitions[storeId].storage.persistStoreInstance(instanceId, newInstance);
+	// update store in cache
+	cacheStoreInstance(storeMemoryCache, storeId, instanceId, newInstance);
+
+	return newInstance;
+}
