@@ -17,7 +17,11 @@ import type { StoreInstance } from '$server/engine/types/store';
 export type PersistStoreInstance<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores>
-> = (instanceId: string, instance: StoreInstance<TStores, TStoreId>) => Promise<void>;
+> = (
+	instanceId: string,
+	instance: StoreInstance<TStores, TStoreId>,
+	latestState: State<TStores, TStoreId>
+) => Promise<void>;
 
 /**
  * Load a `StoreInstance` from db by id. Throws if the store instance does not exist.
@@ -66,10 +70,7 @@ export type ObfuscatedStateMapper<
  * @template TStores - The generic type parameter that represents the shape of the stores.
  * @template TStoreId - The specific store identifier within the stores.
  */
-export type MetaBuilder<
-	TStores extends Stores<TStores>,
-	TStoreId extends StoreId<TStores>
-> = (
+export type MetaBuilder<TStores extends Stores<TStores>, TStoreId extends StoreId<TStores>> = (
 	instanceId: string,
 	user: ValidatedUser<TStores, TStoreId>,
 	instance: StoreInstance<TStores, TStoreId>
@@ -81,10 +82,9 @@ export type MetaBuilder<
  * @template TStores - The generic type parameter that represents the shape of the stores.
  * @template TStoreId - The specific store identifier within the stores.
  */
-export type ValidateToken<
-	TStores extends Stores<TStores>,
-	TStoreId extends StoreId<TStores>
-> = (token: string) => Promise<ValidatedUser<TStores, TStoreId> | false>;
+export type ValidateToken<TStores extends Stores<TStores>, TStoreId extends StoreId<TStores>> = (
+	token: string
+) => Promise<ValidatedUser<TStores, TStoreId> | false>;
 
 export type StoreDefinitions<TStores extends Stores<TStores>> = {
 	[PStoreId in StoreId<TStores>]: {

@@ -8,10 +8,7 @@ import type { StoreDefinitions } from '$server/store/storeDefinitions';
 
 // TODO: while not being suepr expensive, check out fastq if there are better ways to attach data to command which is the same for all commands
 // TODO: because all the map obejcts will not change during any command and are memory references
-export type QueueWorkerTask<
-	TStores extends Stores<TStores>,
-	TStoreId extends StoreId<TStores>
-> = {
+export type QueueWorkerTask<TStores extends Stores<TStores>, TStoreId extends StoreId<TStores>> = {
 	storeDefinitions: StoreDefinitions<TStores>;
 	storeMemoryCache: StoreMemoryCache<TStores>;
 	instanceId: string;
@@ -75,6 +72,8 @@ export async function queueAsyncWorker<
 		events: [...instance.events, stateEvent]
 	};
 
+	const latestState = getState(newInstance);
+
 	// get connected players in the room -> undefined is possible,
 	// because maybe the clients all disconnected due to bad internet -> this will be handeled somewhere else
 	const clients = storeIo.adapter.rooms.get(`store/${instanceId}`);
@@ -87,7 +86,7 @@ export async function queueAsyncWorker<
 				// TODO: getState could probably be cached earlier, we probably calculacted it at least once until now
 				const obfuscatedState = storeDefinitions[storeId].aggregators.buildObfuscatedState({
 					targetUser: clientUser,
-					state: getState(newInstance),
+					state: latestState,
 					meta: meta
 				});
 				clientSocket.emit('stateUpdate', obfuscatedState);
@@ -98,7 +97,11 @@ export async function queueAsyncWorker<
 	}
 
 	// update store in DB
-	await storeDefinitions[storeId].storage.persistStoreInstance(instanceId, newInstance);
+	await storeDefinitions[storeId].storage.persistStoreInstance(
+		instanceId,
+		newInstance,
+		latestState
+	);
 	// update store in cache
 	cacheStoreInstance(storeMemoryCache, storeId, instanceId, newInstance);
 
