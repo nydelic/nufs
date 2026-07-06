@@ -65,28 +65,31 @@ export class StoreContextContainer<
 	}
 }
 
-export function setupSocket<
-	TStores extends Stores<TStores>,
-	TStoreId extends StoreId<TStores>
->(
+export function setupSocket<TStores extends Stores<TStores>, TStoreId extends StoreId<TStores>>(
 	socketUrl: string,
 	storeId: TStoreId,
+	onError: (err: Error) => void,
+	onDisconnect: (reason: string) => void,
 	authToken: string,
 	storeCtx: StoreContextContainer<TStores, TStoreId>
 ) {
 	console.debug(`Setting up store socket for store type ${String(storeId)}`);
-	const storeSocket = createStoreSocket<TStores, TStoreId>(socketUrl, storeId, authToken);
+	const storeSocket = createStoreSocket<TStores, TStoreId>(
+		socketUrl,
+		storeId,
+		authToken,
+		onError,
+		onDisconnect
+	);
 	storeCtx.setSocket(storeSocket);
 }
 
-export function setupStore<
-	TStores extends Stores<TStores>,
-	TStoreId extends StoreId<TStores>
->(
+export function setupStore<TStores extends Stores<TStores>, TStoreId extends StoreId<TStores>>(
 	storeId: TStoreId,
 	userId: string,
 	instanceId: string,
 	storeCtx: StoreContextContainer<TStores, TStoreId>,
+	onError: (err?: Error) => void,
 	onConnect: () => void
 ) {
 	if (!storeCtx.socket()) {
@@ -106,12 +109,11 @@ export function setupStore<
 		console.debug('Subscribing to store...');
 		storeSocket.timeout(5000).emit('subscribe', instanceId, (err, receivedState) => {
 			if (err) {
-				console.error({ err });
-				alert('Could not subscribe to store');
+				onError(err);
 				return;
 			}
 			if (!receivedState) {
-				alert('Could not subscribe to store (unknown error)');
+				onError(new Error('Server rejected subscription to store'));
 			} else {
 				console.info('Subscribed to store', instanceId);
 
@@ -133,9 +135,4 @@ export function setupStore<
 		console.debug('Waiting for store socket to connect...');
 		storeSocket.once('connect', subscribe);
 	}
-
-	storeSocket.on('connect_error', (err) => {
-		console.error({ err });
-		alert('Could not connect to store');
-	});
 }

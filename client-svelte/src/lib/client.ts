@@ -19,7 +19,13 @@ export type StoreClientSocket<
 export function createStoreSocket<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores>
->(socketUrl: string, storeId: TStoreId, authToken: string) {
+>(
+	socketUrl: string,
+	storeId: TStoreId,
+	authToken: string,
+	onError: (err: Error) => void,
+	onDisconnect: (reason: string) => void
+): StoreClientSocket<TStores, TStoreId> {
 	const storeSocket: StoreClientSocket<TStores, TStoreId> = io(
 		`${socketUrl}${STORE_NAMESPACE}/${String(storeId)}`,
 		{
@@ -32,11 +38,11 @@ export function createStoreSocket<
 	);
 	storeSocket.on('connect_error', (err) => {
 		console.error('Store socket connection error:', err.message);
-		alert('Failed to connect to store server');
+		onError(err);
 	});
 	storeSocket.on('disconnect', (reason) => {
 		console.warn('Store socket disconnected:', reason);
-		alert('Disconnected from store server');
+		onDisconnect(reason);
 	});
 	return storeSocket;
 }
