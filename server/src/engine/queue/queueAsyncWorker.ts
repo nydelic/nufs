@@ -5,6 +5,7 @@ import type { Stores, StoreId, Command } from '@nufs/common';
 import type { StoreInstance } from '../types/store';
 import { getState } from '../utils/aggregators/getState';
 import type { StoreDefinitions } from '$server/store/storeDefinitions';
+import type { ServerHooks } from '$server/engine/types/hooks';
 
 // TODO: while not being suepr expensive, check out fastq if there are better ways to attach data to command which is the same for all commands
 // TODO: because all the map obejcts will not change during any command and are memory references
@@ -16,6 +17,7 @@ export type QueueWorkerTask<TStores extends Stores<TStores>, TStoreId extends St
 	command: Command<TStores, TStoreId>;
 	storeIo: StoreServer<TStores, TStoreId>;
 	socket: StoreServerSocket<TStores, TStoreId>;
+	hooks?: ServerHooks<TStores>;
 };
 /**
  * Worker command payload used by the per-store queue.
@@ -44,7 +46,8 @@ export async function queueAsyncWorker<
 	instanceId,
 	socket,
 	storeIo,
-	command
+	command,
+	hooks
 }: QueueWorkerTask<TStores, TStoreId>): Promise<StoreInstance<TStores, TStoreId>> {
 	const instance = await getActiveStoreInstance<TStores, TStoreId>(
 		storeDefinitions,
@@ -63,6 +66,20 @@ export async function queueAsyncWorker<
 		throw new Error('Socket does not have store metadata');
 	}
 	const commandHandlerMap = storeDefinitions[storeId].handlers;
+	const storeHooks = hooks?.[storeId];
+
+	if (storeHooks?.before) {
+		for (const hook of storeHooks.before) {
+			if (hook.blocking) {
+				await hook.handler({ meta, state, command });
+			} else {
+				const result = hook.handler({ meta, state, command });
+				if (result instanceof Promise) {
+					result.catch((err) => console.error('Non-blocking BEFORE hook failed:', err));
+				}
+			}
+		}
+	}
 
 	// run command
 	const stateEvent = await assignCommandHandler(commandHandlerMap, state, meta, command);
@@ -73,6 +90,19 @@ export async function queueAsyncWorker<
 	};
 
 	const latestState = getState(newInstance);
+
+	if (storeHooks?.after) {
+		for (const hook of storeHooks.after) {
+			if (hook.blocking) {
+				await hook.handler({ meta, state: latestState, command });
+			} else {
+				const result = hook.handler({ meta, state: latestState, command });
+				if (result instanceof Promise) {
+					result.catch((err) => console.error('Non-blocking AFTER hook failed:', err));
+				}
+			}
+		}
+	}
 
 	// get connected players in the room -> undefined is possible,
 	// because maybe the clients all disconnected due to bad internet -> this will be handeled somewhere else

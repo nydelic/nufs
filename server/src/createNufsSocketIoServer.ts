@@ -16,6 +16,7 @@ import type { StoreMemoryCache } from './engine/queue/storeCache';
 import type { CommandQueueMap } from './store/commandQueueMap';
 import type { StoreDefinitions } from './store/storeDefinitions';
 import { store } from './namespace/handlers/store';
+import type { ServerHooks } from './engine/types/hooks';
 
 function typedObjectKeys<T extends object>(obj: T): (keyof T)[] {
 	return Object.keys(obj) as (keyof T)[];
@@ -23,6 +24,7 @@ function typedObjectKeys<T extends object>(obj: T): (keyof T)[] {
 
 export type StoresConfig<TStores extends Stores<TStores>> = {
 	controlMap: StoreDefinitions<TStores>;
+	hooks?: ServerHooks<TStores>;
 	config: {
 		[PStoreId in StoreId<TStores>]: {
 			// TODO allow configurations like caching and persiting rules etc
@@ -59,7 +61,8 @@ export function createNufsSocketIoServer<TStores extends Stores<TStores>>(
 		storeDefinitions: StoreDefinitions<TStores>,
 		storeMemoryCache: StoreMemoryCache<TStores>,
 		commandQueueMap: CommandQueueMap<TStores>,
-		storeId: TStoreId
+		storeId: TStoreId,
+		hooks?: ServerHooks<TStores>
 	) {
 		// STORE NAMESPACE
 		const storeIo: StoreServer<TStores, TStoreId> = io.of(`${STORE_NAMESPACE}/${String(storeId)}`);
@@ -67,7 +70,7 @@ export function createNufsSocketIoServer<TStores extends Stores<TStores>>(
 		initializeSocketNamespace(
 			storeIo,
 			(socket) => {
-				store(storeDefinitions, storeMemoryCache, commandQueueMap, storeId, storeIo, socket);
+				store(storeDefinitions, storeMemoryCache, commandQueueMap, storeId, storeIo, socket, hooks);
 			},
 			storeValidateToken
 		);
@@ -83,7 +86,8 @@ export function createNufsSocketIoServer<TStores extends Stores<TStores>>(
 			storesConfig.controlMap,
 			storeMemoryCache,
 			commandQueueMap,
-			storeId
+			storeId,
+			storesConfig.hooks
 		);
 	}
 

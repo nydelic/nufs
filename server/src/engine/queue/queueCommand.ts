@@ -5,6 +5,7 @@ import type { Stores, StoreId, Command } from '@nufs/common';
 import type { StoreInstance } from '../types/store';
 import type { StoreMemoryCache } from './storeCache';
 import type { StoreDefinitions } from '$server/store/storeDefinitions';
+import type { ServerHooks } from '$server/engine/types/hooks';
 
 /**
  * Enqueue a `Command` for a specific store instance. Internally this
@@ -33,7 +34,8 @@ export async function queueCommand<
 	>,
 	command: Command<TStores, TStoreId>,
 	storeIo: StoreServer<TStores, TStoreId>,
-	socket: StoreServerSocket<TStores, TStoreId>
+	socket: StoreServerSocket<TStores, TStoreId>,
+	hooks?: ServerHooks<TStores>
 ): Promise<StoreInstance<TStores, TStoreId>> {
 	const prefixedInstanceId = `store/${instanceId}`;
 	let commandQueue = commandQueues.get(prefixedInstanceId);
@@ -49,6 +51,7 @@ export async function queueCommand<
 		storeId,
 		command,
 		storeIo,
-		socket
+		socket,
+		hooks
 	}); // await so try-catch applies
 }

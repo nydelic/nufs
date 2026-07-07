@@ -7,6 +7,7 @@ import { getState } from '$server/engine/utils/aggregators/getState';
 import type { StoreMemoryCache } from '$server/engine/queue/storeCache';
 import { getCommandQueueForStore, type CommandQueueMap } from '$server/store/commandQueueMap';
 import type { StoreDefinitions } from '$server/store/storeDefinitions';
+import type { ServerHooks } from '$server/engine/types/hooks';
 
 /**
  * Socket handlers for store-specific client events.
@@ -22,7 +23,8 @@ export function store<TStores extends Stores<TStores>, TStoreId extends StoreId<
 	commandQueueMap: CommandQueueMap<TStores>,
 	storeId: TStoreId,
 	storeIo: StoreServer<TStores, TStoreId>,
-	socket: StoreServerSocket<TStores, TStoreId>
+	socket: StoreServerSocket<TStores, TStoreId>,
+	hooks?: ServerHooks<TStores>
 ): void {
 	socket.on('command', async (command, ack) => {
 		try {
@@ -44,7 +46,8 @@ export function store<TStores extends Stores<TStores>, TStoreId extends StoreId<
 				commandQueues,
 				command,
 				storeIo,
-				socket
+				socket,
+				hooks
 			);
 
 			if (!updatedInstance) {
