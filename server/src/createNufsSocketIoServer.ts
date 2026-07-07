@@ -33,6 +33,7 @@ export type StoresConfig<TStores extends Stores<TStores>> = {
 
 export function createNufsSocketIoServer<TStores extends Stores<TStores>>(
 	port: number,
+	host: string,
 	corsOrigins: string[],
 	storesConfig: StoresConfig<TStores>
 ): {
@@ -61,9 +62,7 @@ export function createNufsSocketIoServer<TStores extends Stores<TStores>>(
 		storeId: TStoreId
 	) {
 		// STORE NAMESPACE
-		const storeIo: StoreServer<TStores, TStoreId> = io.of(
-			`${STORE_NAMESPACE}/${String(storeId)}`
-		);
+		const storeIo: StoreServer<TStores, TStoreId> = io.of(`${STORE_NAMESPACE}/${String(storeId)}`);
 		const storeValidateToken = storeDefinitions[storeId].auth.validateToken;
 		initializeSocketNamespace(
 			storeIo,
@@ -91,8 +90,8 @@ export function createNufsSocketIoServer<TStores extends Stores<TStores>>(
 	return {
 		start: () => {
 			// start server
-			server.listen(port, () => {
-				process.stdout.write(`NUFS server running on :${port}\n`);
+			server.listen(port, host, () => {
+				process.stdout.write(`NUFS server running on ${host}:${port}\n`);
 			});
 		},
 		io,
