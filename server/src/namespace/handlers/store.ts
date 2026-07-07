@@ -129,6 +129,12 @@ export function store<TStores extends Stores<TStores>, TStoreId extends StoreId<
 			const meta = await storeDefinitions[storeId].aggregators.buildMeta(instanceId, user, instance);
 			socket.data.meta = meta;
 
+			// Leave any existing store rooms to maintain a 1:1 socket-to-instance relationship
+			const existingRoom = [...socket.rooms].find((r) => r.startsWith('store/'));
+			if (existingRoom) {
+				socket.leave(existingRoom);
+			}
+
 			const room = `store/${instanceId}`;
 			socket.join(room);
 

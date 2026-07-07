@@ -22,7 +22,7 @@ export class StoreContextContainer<
 
 	public setStoreMeta(storeMeta: StoreMeta) {
 		if (this.metaState) {
-			throw new Error('Store meta already initialized');
+			console.debug(`Overwriting store meta for store ${String(this.storeId)}`);
 		}
 		this.metaState = storeMeta;
 	}
@@ -54,6 +54,10 @@ export class StoreContextContainer<
 		return this.socketState;
 	}
 
+	public socketInitialized(): boolean {
+		return this.socketState !== null;
+	}
+
 	public updateObfuscatedState(obfuscatedState: ObfuscatedState<TStores, TStoreId>) {
 		this.obfuscatedStateState = obfuscatedState;
 	}
@@ -81,32 +85,34 @@ export function setupSocket<TStores extends Stores<TStores>, TStoreId extends St
 		onError,
 		onDisconnect
 	);
+	if (storeCtx.socketInitialized()) {
+		throw new Error('Store socket already initialized');
+	}
 	storeCtx.setSocket(storeSocket);
+	storeSocket.on('connect', () => {
+		console.debug('(Re)Connected to store server');
+	});
 }
 
 export function setupStore<TStores extends Stores<TStores>, TStoreId extends StoreId<TStores>>(
 	storeId: TStoreId,
 	userId: string,
-	instanceId: string,
 	storeCtx: StoreContextContainer<TStores, TStoreId>,
 	onError: (err?: Error) => void,
 	onConnect: () => void
-) {
+): {
+	subscribe: (instanceId: string) => void;
+} {
 	if (!storeCtx.socket()) {
 		throw new Error('Store socket not initialized');
 	}
-	console.debug(
-		`Setting up store socket for instance ${instanceId} (${String(storeId)}) and user ${userId}`
-	);
 
 	const storeSocket = storeCtx.socket();
 
-	storeSocket.on('connect', () => {
-		console.debug('(Re)Connected to store server');
-	});
-
-	const subscribe = () => {
-		console.debug('Subscribing to store...');
+	const subscribeHandler = (instanceId: string) => {
+		console.debug(
+			`Subscribing to store ${String(storeId)} with instanceId ${instanceId} and userId ${userId}`
+		);
 		storeSocket.timeout(5000).emit('subscribe', instanceId, (err, receivedState) => {
 			if (err) {
 				onError(err);
@@ -128,11 +134,17 @@ export function setupStore<TStores extends Stores<TStores>, TStoreId extends Sto
 			}
 		});
 	};
-	// Logic: If already connected, subscribe. Otherwise, wait for 'connect' event.
-	if (storeSocket.connected) {
-		subscribe();
-	} else {
-		console.debug('Waiting for store socket to connect...');
-		storeSocket.once('connect', subscribe);
-	}
+	return {
+		subscribe: (instanceId: string) => {
+			// Logic: If already connected, subscribe. Otherwise, wait for 'connect' event.
+			if (storeSocket.connected) {
+				subscribeHandler(instanceId);
+			} else {
+				console.debug('Waiting for store socket to connect...');
+				storeSocket.once('connect', () => {
+					subscribeHandler(instanceId);
+				});
+			}
+		}
+	};
 }
