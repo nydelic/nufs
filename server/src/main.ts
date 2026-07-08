@@ -1,3 +1,5 @@
+import './debug';
+
 export type { CommandHandlerMap } from './engine/command/assignCommandHandler';
 export type { StoreInstance } from './engine/types/store';
 export * from './store/storeDefinitions';

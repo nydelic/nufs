@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import type { IncomingMessage } from 'http';
 import { parse } from 'url';
 import type { NufsNamespace } from './namespace';
+import { stdout } from 'process';
 
 type BaseEventMap = {
 	[key: string]: (...args: any[]) => void;
@@ -44,6 +45,13 @@ export interface NufsSocket<
 		event: K,
 		...args: Parameters<TServerToClientEvents[K]>
 	): void;
+}
+
+type AckPayloadArgC2S = {
+	__ackId: string;
+};
+function isAckPayloadArgC2S(payload: any): payload is AckPayloadArgC2S {
+	return payload && typeof payload.__ackId === 'string';
 }
 
 export function createNufsSocket<
@@ -110,34 +118,33 @@ export function createNufsSocket<
 	// Handle incoming messages from the client
 	ws.on('message', (dataMsg, isBinary) => {
 		if (isBinary) {
-			console.debug('Binary messages are not supported');
+			debug('Binary messages are not supported');
 			return;
 		}
 		try {
 			const message = JSON.parse(dataMsg.toString());
-			console.debug(`Received message from socket ${id}:`, message);
+			debug(`Received message from socket ${id}:`, message);
 			if (message.event) {
 				const event = message.event;
 				const args = message.args || [];
-				const msgId = message.id;
 
-				if (msgId !== undefined) {
-					const ack = (ackData: any) => {
-						ws.send(
-							JSON.stringify({
-								type: 'ack',
-								id: msgId,
-								args: [ackData]
-							})
-						);
-					};
-					args.push(ack);
-				}
+				const argsWithAck = args.map((arg: any) => {
+					if (isAckPayloadArgC2S(arg)) {
+						return (...ackArgs: any[]) => {
+							const ackMessage = {
+								__ackId: arg.__ackId,
+								args: ackArgs
+							};
+							ws.send(JSON.stringify(ackMessage));
+						};
+					}
+					return arg;
+				});
 
 				const handlers = listeners.get(event);
 				if (handlers) {
 					for (const handler of handlers) {
-						handler(...args);
+						handler(...argsWithAck);
 					}
 				}
 			}

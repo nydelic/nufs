@@ -130,7 +130,7 @@ export function registerStoreSocketHandlers<
 		});
 	}
 	socket.on('subscribe', async (instanceId, ack) => {
-		console.debug(`Socket subscribing to store (${String(storeId)}): store/${instanceId}`);
+		debug(`Socket subscribing to store (${String(storeId)}): store/${instanceId}`);
 		try {
 			if (!socket.data.user) {
 				throw new Error('Need to be logged in to view a store');
@@ -172,6 +172,6 @@ export function registerStoreSocketHandlers<
 	});
 
 	socket.on('disconnect', () => {
-		console.debug(`Socket disconnected from store (${String(storeId)}): ${socket.id}`);
+		debug(`Socket disconnected from store (${String(storeId)}): ${socket.id}`);
 	});
 }

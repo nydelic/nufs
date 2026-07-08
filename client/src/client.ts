@@ -27,11 +27,22 @@ export type NufsClient<C2SEvents extends NufsEventsMap, S2CEvents extends NufsEv
 	destroy: () => void;
 };
 
+type AckPayloadS2C = {
+	__ackId: string;
+	args: any[];
+};
+function isAckPayloadS2C(payload: any): payload is AckPayloadS2C {
+	return payload && typeof payload.__ackId === 'string' && Array.isArray(payload.args);
+}
+
+const generateSimpleUID = () => Math.random().toString(36).slice(2, 10);
+
 export function createNufsClient<C2SEvents extends NufsEventsMap, S2CEvents extends NufsEventsMap>(
 	ws: WebSocket
 ): NufsClient<C2SEvents, S2CEvents> {
 	// Custom domain events
 	const customListeners = new Map<keyof S2CEvents, Set<Function>>();
+	const ackCallbacks = new Map<string | number, Function>();
 
 	// Native lifecycle events (Now supporting multiple listeners)
 	const connectListeners = new Set<() => void>();
@@ -57,14 +68,32 @@ export function createNufsClient<C2SEvents extends NufsEventsMap, S2CEvents exte
 	};
 
 	const handleMessage = (messageEvent: MessageEvent) => {
+		console.debug('Received message from server:', messageEvent.data);
 		try {
-			const payload = JSON.parse(messageEvent.data) as NufsPayload;
-			const eventName = payload.event as keyof S2CEvents;
+			const payload = JSON.parse(messageEvent.data);
+			// ack cb handling
+			if (isAckPayloadS2C(payload)) {
+				console.debug(
+					`Received ack callback for ackId ${payload.__ackId} with args:`,
+					payload.args
+				);
+				const ackFn = ackCallbacks.get(payload.__ackId);
+				if (ackFn) {
+					ackFn(...payload.args);
+					ackCallbacks.delete(payload.__ackId);
+				} else {
+					console.debug(`No ack callback found for ackId ${payload.__ackId}`);
+				}
+			}
+			// normal S2C event handling
+			else {
+				const eventName = payload.event as keyof S2CEvents;
 
-			const listeners = customListeners.get(eventName);
-			if (listeners) {
-				// Execute all subscribed listeners for this event
-				listeners.forEach((fn) => fn(...payload.args));
+				const listeners = customListeners.get(eventName);
+				if (listeners) {
+					// Execute all subscribed listeners for this event
+					listeners.forEach((fn) => fn(...payload.args));
+				}
 			}
 		} catch (err) {
 			console.error('Nufs failed to parse incoming message', err);
@@ -127,7 +156,18 @@ export function createNufsClient<C2SEvents extends NufsEventsMap, S2CEvents exte
 		// Custom event emitter
 		send: <Ev extends keyof C2SEvents>(event: Ev, ...args: Parameters<C2SEvents[Ev]>): void => {
 			if (ws.readyState === WebSocket.OPEN) {
-				const payload: NufsPayload = { event: event as string, args };
+				const argsWithAck = args.map((arg) => {
+					if (typeof arg === 'function') {
+						const ackId = generateSimpleUID();
+						ackCallbacks.set(ackId, arg);
+						return {
+							__ackId: ackId
+						};
+					}
+					return arg;
+				});
+				const payload: NufsPayload = { event: event as string, args: argsWithAck };
+				console.debug(`Sending event '${event as string}' with args:`, argsWithAck);
 				ws.send(JSON.stringify(payload));
 			} else {
 				console.warn(`Nufs: Cannot send event '${event as string}'. WebSocket is not open.`);
