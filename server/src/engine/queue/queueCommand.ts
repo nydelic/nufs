@@ -1,11 +1,14 @@
 import fastq from 'fastq';
-import type { StoreServer, StoreServerSocket } from '$server/namespace/types/store';
 import { type QueueWorkerTask, queueAsyncWorker } from './queueAsyncWorker';
 import type { Stores, StoreId, Command, CommandId, CommandResult } from '@nufs/common';
 import type { StoreInstance } from '../types/store';
 import type { StoreMemoryCache } from './storeCache';
 import type { StoreDefinitions } from '$server/store/storeDefinitions';
 import type { ServerHooks } from '$server/engine/types/hooks';
+import type {
+	NufsStoreServerNamespace,
+	NufsStoreServerSocket
+} from '$server/namespace/nufs-socket-server';
 
 /**
  * Enqueue a `Command` for a specific store instance. Internally this
@@ -32,13 +35,16 @@ export async function queueCommand<
 	commandQueues: Map<
 		string,
 		fastq.queueAsPromised<
-			QueueWorkerTask<TStores, TStoreId>,
-			{ instance: StoreInstance<TStores, TStoreId>; result: unknown }
+			QueueWorkerTask<TStores, TStoreId, TCommandId>,
+			{
+				instance: StoreInstance<TStores, TStoreId>;
+				result: CommandResult<TStores, TStoreId, TCommandId>;
+			}
 		>
 	>,
 	command: Command<TStores, TStoreId, TCommandId>,
-	storeIo: StoreServer<TStores, TStoreId>,
-	socket: StoreServerSocket<TStores, TStoreId>,
+	storeIo: NufsStoreServerNamespace<TStores, TStoreId>,
+	socket: NufsStoreServerSocket<TStores, TStoreId>,
 	hooks?: ServerHooks<TStores>
 ): Promise<{
 	instance: StoreInstance<TStores, TStoreId>;
@@ -62,8 +68,5 @@ export async function queueCommand<
 		hooks
 	}); // await so try-catch applies
 
-	return res as {
-		instance: StoreInstance<TStores, TStoreId>;
-		result: CommandResult<TStores, TStoreId, TCommandId>;
-	};
+	return res;
 }

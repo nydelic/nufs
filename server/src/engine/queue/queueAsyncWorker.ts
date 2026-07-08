@@ -1,26 +1,29 @@
 import { cacheStoreInstance, getActiveStoreInstance, type StoreMemoryCache } from './storeCache';
-import type { StoreServer, StoreServerSocket } from '$server/namespace/types/store';
 import { assignCommandHandler } from '../command/assignCommandHandler';
 import type { Stores, StoreId, Command, CommandId, CommandResult, CommandData } from '@nufs/common';
 import type { StoreInstance } from '../types/store';
 import { getState } from '../utils/aggregators/getState';
 import type { StoreDefinitions } from '$server/store/storeDefinitions';
 import type { ServerHooks, AfterHookArgs } from '$server/engine/types/hooks';
+import type {
+	NufsStoreServerNamespace,
+	NufsStoreServerSocket
+} from '$server/namespace/nufs-socket-server';
 
 // TODO: while not being suepr expensive, check out fastq if there are better ways to attach data to command which is the same for all commands
 // TODO: because all the map obejcts will not change during any command and are memory references
 export type QueueWorkerTask<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores>,
-	TCommandId extends CommandId<TStores, TStoreId> = CommandId<TStores, TStoreId>
+	TCommandId extends CommandId<TStores, TStoreId>
 > = {
 	storeDefinitions: StoreDefinitions<TStores>;
 	storeMemoryCache: StoreMemoryCache<TStores>;
 	instanceId: string;
 	storeId: TStoreId;
 	command: Command<TStores, TStoreId, TCommandId>;
-	storeIo: StoreServer<TStores, TStoreId>;
-	socket: StoreServerSocket<TStores, TStoreId>;
+	storeIo: NufsStoreServerNamespace<TStores, TStoreId>;
+	socket: NufsStoreServerSocket<TStores, TStoreId>;
 	hooks?: ServerHooks<TStores>;
 };
 /**
@@ -43,7 +46,7 @@ export type QueueWorkerTask<
 export async function queueAsyncWorker<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores>,
-	TCommandId extends CommandId<TStores, TStoreId> = CommandId<TStores, TStoreId>
+	TCommandId extends CommandId<TStores, TStoreId>
 >({
 	storeDefinitions,
 	storeMemoryCache,
@@ -128,7 +131,7 @@ export async function queueAsyncWorker<
 
 	// get connected players in the room -> undefined is possible,
 	// because maybe the clients all disconnected due to bad internet -> this will be handeled somewhere else
-	const clients = storeIo.adapter.rooms.get(`store/${instanceId}`);
+	const clients = storeIo.rooms.get(`store/${instanceId}`);
 
 	if (clients) {
 		clients.forEach((clientId) => {

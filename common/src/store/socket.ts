@@ -18,24 +18,6 @@ import type {
  * frontend and backend can agree on message shapes with compile-time safety.
  */
 
-// BASE SERVER TYPES
-/**
- * Base event interfaces provided for optional extension. The engine uses
- * specific namespaced event shapes defined below; these base interfaces are
- * left empty but documented so tooling and other namespaces can extend them.
- */
-/** Events emitted from server to client (base placeholder). */
-export interface ServerToClientEvents {}
-/** Events emitted from client to server (base placeholder). */
-export interface ClientToServerEvents {}
-/** Events used between server nodes for simple health checks. */
-export interface InterServerEvents {
-	/** Heartbeat/ping used by inter-server messaging. */
-	ping: () => void;
-}
-/** Generic socket data bag (base placeholder). */
-export interface SocketData {}
-
 // STORE NAMESPACE
 /** Socket namespace for live store events. */
 export const STORE_NAMESPACE = '/store';
@@ -123,8 +105,3 @@ export type ClientToServerStoreEvents<
 		) => void
 	): void;
 };
-
-/** Inter-server events for the store namespace. */
-export interface StoreInterServerEvents {
-	ping: () => void;
-}

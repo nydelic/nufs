@@ -11,4 +11,4 @@ export { createMockRunner } from './engine/utils/test/createMockRunner';
 export { createMutator } from './engine/mutate/createMutator';
 export { createCommandValidator } from './engine/validate/createCommandValidator';
 export { createCommandHandler } from './engine/command/createCommandHandler';
-export { createNufsSocketIoServer } from './createNufsSocketIoServer';
+export { createNufsWsServer } from './createNufsWsServer';

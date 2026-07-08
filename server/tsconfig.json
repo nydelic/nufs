@@ -25,6 +25,7 @@
     "isolatedDeclarations": true, // allows for tsdown ultra high performance!
     "declaration": true,
     "declarationMap": true,
+    "noImplicitAny": true,
     "rootDir": "./src",
     "types": [
       "vitest/globals"
