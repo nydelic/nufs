@@ -8,6 +8,7 @@ import type { StoreMemoryCache } from '$server/engine/queue/storeCache';
 import { getCommandQueueForStore, type CommandQueueMap } from '$server/store/commandQueueMap';
 import type { StoreDefinitions } from '$server/store/storeDefinitions';
 import type { ServerHooks } from '$server/engine/types/hooks';
+import type { StoreConfig } from '$server/createNufsSocketIoServer';
 
 /**
  * Socket handlers for store-specific client events.
@@ -24,6 +25,7 @@ export function store<TStores extends Stores<TStores>, TStoreId extends StoreId<
 	storeId: TStoreId,
 	storeIo: StoreServer<TStores, TStoreId>,
 	socket: StoreServerSocket<TStores, TStoreId>,
+	config: StoreConfig,
 	hooks?: ServerHooks<TStores>
 ): void {
 	socket.on('command', async (command, ack) => {
@@ -79,46 +81,50 @@ export function store<TStores extends Stores<TStores>, TStoreId extends StoreId<
 			return ack({ success: false, message: 'Creation failed (unknown error)' });
 		}
 	});
-	socket.on('impersonateUser', async (targetUser, ack) => {
-		try {
-			// TODO: FIND LIBRARY MODE SOLUTION
-			// if (!isDevMode) {
-			// 	throw new Error('Impersonation is only available in development');
-			// }
+	if (config.enableImpersonation) {
+		socket.on('impersonateUser', async (targetUser, ack) => {
+			try {
+				const prefixedInstanceId = [...socket.rooms].find((room) => room.startsWith('store/'));
+				if (!prefixedInstanceId) {
+					throw new Error('Socket is not in an active store');
+				}
 
-			const prefixedInstanceId = [...socket.rooms].find((room) => room.startsWith('store/'));
-			if (!prefixedInstanceId) {
-				throw new Error('Socket is not in an active store');
+				const instanceId = prefixedInstanceId.replace(/^store\//, '');
+				const instance = await storeDefinitions[storeId].storage.retrieveInstanceById(
+					instanceId,
+					storeId
+				);
+
+				const meta = await storeDefinitions[storeId].aggregators.buildMeta(
+					instanceId,
+					targetUser,
+					instance
+				);
+				socket.data.meta = meta;
+
+				const impersonatedObfuscatedState = storeDefinitions[
+					storeId
+				].aggregators.buildObfuscatedState({
+					targetUser: targetUser,
+					state: getState<TStores, TStoreId>(instance),
+					meta: meta
+				});
+
+				socket.data.user = targetUser;
+
+				ack({
+					success: true,
+					impersonatedObfuscatedState
+				});
+			} catch (error) {
+				console.error(error);
+				ack({
+					success: false,
+					message: 'Impersonation failed.'
+				});
 			}
-
-			const instanceId = prefixedInstanceId.replace(/^store\//, '');
-			const instance = await storeDefinitions[storeId].storage.retrieveInstanceById(instanceId, storeId);
-
-			const meta = await storeDefinitions[storeId].aggregators.buildMeta(instanceId, targetUser, instance);
-			socket.data.meta = meta;
-
-			const impersonatedObfuscatedState = storeDefinitions[
-				storeId
-			].aggregators.buildObfuscatedState({
-				targetUser: targetUser,
-				state: getState<TStores, TStoreId>(instance),
-				meta: meta
-			});
-
-			socket.data.user = targetUser;
-
-			ack({
-				success: true,
-				impersonatedObfuscatedState
-			});
-		} catch (error) {
-			console.error(error);
-			ack({
-				success: false,
-				message: 'Impersonation failed.'
-			});
-		}
-	});
+		});
+	}
 	socket.on('subscribe', async (instanceId, ack) => {
 		console.debug(`Socket subscribing to store (${String(storeId)}): store/${instanceId}`);
 		try {

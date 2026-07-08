@@ -22,14 +22,16 @@ function typedObjectKeys<T extends object>(obj: T): (keyof T)[] {
 	return Object.keys(obj) as (keyof T)[];
 }
 
+export type StoreConfig = {
+	/** Whether to enable impersonation for this store. This does NOT have an authentication layer, for dev purposes only! */
+	enableImpersonation?: boolean;
+};
+
 export type StoresConfig<TStores extends Stores<TStores>> = {
 	controlMap: StoreDefinitions<TStores>;
 	hooks?: ServerHooks<TStores>;
 	config: {
-		[PStoreId in StoreId<TStores>]: {
-			// TODO allow configurations like caching and persiting rules etc
-			todo: 'configs';
-		};
+		[PStoreId in StoreId<TStores>]: StoreConfig;
 	};
 };
 
@@ -62,6 +64,7 @@ export function createNufsSocketIoServer<TStores extends Stores<TStores>>(
 		storeMemoryCache: StoreMemoryCache<TStores>,
 		commandQueueMap: CommandQueueMap<TStores>,
 		storeId: TStoreId,
+		storeConfig: StoreConfig,
 		hooks?: ServerHooks<TStores>
 	) {
 		// STORE NAMESPACE
@@ -70,7 +73,16 @@ export function createNufsSocketIoServer<TStores extends Stores<TStores>>(
 		initializeSocketNamespace(
 			storeIo,
 			(socket) => {
-				store(storeDefinitions, storeMemoryCache, commandQueueMap, storeId, storeIo, socket, hooks);
+				store(
+					storeDefinitions,
+					storeMemoryCache,
+					commandQueueMap,
+					storeId,
+					storeIo,
+					socket,
+					storeConfig,
+					hooks
+				);
 			},
 			storeValidateToken
 		);
@@ -87,6 +99,7 @@ export function createNufsSocketIoServer<TStores extends Stores<TStores>>(
 			storeMemoryCache,
 			commandQueueMap,
 			storeId,
+			storesConfig.config[storeId],
 			storesConfig.hooks
 		);
 	}
