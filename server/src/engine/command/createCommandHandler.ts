@@ -4,7 +4,8 @@ import type {
 	Meta,
 	State,
 	CommandData,
-	CommandId
+	CommandId,
+	CommandResult
 } from '@nufs/common';
 import type { RunMutation } from '../mutate/createRunMutation';
 import type { ValidateCommand } from '../validate/createValidateCommand';
@@ -44,7 +45,7 @@ export type CommandHandlerFn<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores>,
 	TCommandId extends CommandId<TStores, TStoreId>
-> = (args: CommandHandlerArgs<TStores, TStoreId, TCommandId>) => Promise<void>;
+> = (args: CommandHandlerArgs<TStores, TStoreId, TCommandId>) => Promise<CommandResult<TStores, TStoreId, TCommandId>>;
 
 /**
  * Handler tuple exported by modules: `[commandId, commandHandlerFn]`.

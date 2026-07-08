@@ -9,7 +9,8 @@ import type {
 	CommandId,
 	ValidatedUser,
 	CreateStatePayload,
-	CreateStateResult
+	CreateStateResult,
+	CommandResult
 } from './stores';
 
 type XYZState = {
@@ -26,6 +27,7 @@ interface XYZMeta {
 interface XYZCommandMap {
 	'do-something': {
 		data: { someData: string };
+		result: boolean;
 	};
 	'do-something-else': {
 		data: { otherData: number };
@@ -151,6 +153,16 @@ describe('Store Types', () => {
 		expectTypeOf<
 			CommandData<ExampleStores, 'game-xyz', 'do-something'>
 		>().toEqualTypeOf<Expected>();
+	});
+
+	it('should correctly resolve CommandResult', () => {
+		expectTypeOf<
+			CommandResult<ExampleStores, 'game-xyz', 'do-something'>
+		>().toEqualTypeOf<boolean>();
+		
+		expectTypeOf<
+			CommandResult<ExampleStores, 'game-xyz', 'do-something-else'>
+		>().toEqualTypeOf<void>(); // Defaults to void if missing
 	});
 
 	it('should distribute Command over all command IDs', () => {

@@ -1,13 +1,7 @@
 import { assignCommandHandler } from '$server/engine/command/assignCommandHandler';
 import type { StoreInstance } from '$server/engine/types/store';
 import type { StoreDefinitions } from '$server/store/storeDefinitions';
-import type {
-	Stores,
-	StoreId,
-	Meta,
-	State,
-	Command
-} from '@nufs/common';
+import type { Stores, StoreId, Meta, State, Command } from '@nufs/common';
 import { getState } from '../aggregators/getState';
 
 /**
@@ -41,9 +35,7 @@ type StateSnapshot<TStores extends Stores<TStores>, TStoreId extends StoreId<TSt
 function isLatestStateInitialized<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores>
->(
-	latest: Partial<StateSnapshot<TStores, TStoreId>>
-): latest is StateSnapshot<TStores, TStoreId> {
+>(latest: Partial<StateSnapshot<TStores, TStoreId>>): latest is StateSnapshot<TStores, TStoreId> {
 	return !!latest.state && !!latest.instance;
 }
 
@@ -161,7 +153,7 @@ export function createMockRunner<
 			console.log('\x1b[34m%s\x1b[0m', 'Running command:', runnerCommand.description);
 
 			const commandHandlerMap = storeDefinitions[storeId].handlers;
-			const stateEvent = await assignCommandHandler(
+			const { stateEvent } = await assignCommandHandler(
 				commandHandlerMap,
 				state,
 				mockedMeta,

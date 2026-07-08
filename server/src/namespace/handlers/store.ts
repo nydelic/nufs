@@ -38,7 +38,7 @@ export function store<TStores extends Stores<TStores>, TStoreId extends StoreId<
 				commandQueueMap,
 				storeId
 			);
-			const updatedInstance = await queueCommand(
+			const { instance: updatedInstance, result } = await queueCommand(
 				storeDefinitions,
 				storeMemoryCache,
 				instanceId,
@@ -54,7 +54,7 @@ export function store<TStores extends Stores<TStores>, TStoreId extends StoreId<
 				throw new Error('Command did not complete successfully');
 			}
 
-			ack({ success: true });
+			ack({ success: true, result });
 		} catch (error) {
 			if (isCommandValidationError(error)) {
 				ack({ success: false, message: `CommandValidationError: ${error.message}` });

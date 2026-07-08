@@ -9,7 +9,8 @@ import type {
 	Meta,
 	State,
 	CommandData,
-	CommandId
+	CommandId,
+	CommandResult
 } from '@nufs/common';
 
 // enable immer patches
@@ -42,7 +43,7 @@ export async function executeCommandHandler<
 	commandData: CommandData<TStores, TStoreId, TCommandId>,
 	state: State<TStores, TStoreId>,
 	meta: Meta<TStores, TStoreId>
-): Promise<StateEvent> {
+): Promise<{ stateEvent: StateEvent; result: CommandResult<TStores, TStoreId, TCommandId> }> {
 	const stateDraft = createDraft(state);
 
 	const stateHelper = {
@@ -77,7 +78,7 @@ export async function executeCommandHandler<
 			return runMutation;
 		}
 	});
-	await commandHandlerFn({
+	const result = await commandHandlerFn({
 		state: stateHelper,
 		meta,
 		commandData,
@@ -91,7 +92,10 @@ export async function executeCommandHandler<
 	});
 
 	return {
-		id: commandId,
-		diff: patchesDiff ?? []
+		stateEvent: {
+			id: commandId,
+			diff: patchesDiff ?? []
+		},
+		result
 	};
 }

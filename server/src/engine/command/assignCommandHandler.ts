@@ -6,7 +6,8 @@ import type {
 	Meta,
 	State,
 	Command,
-	CommandId
+	CommandId,
+	CommandResult
 } from '@nufs/common';
 import type { CommandHandler } from './createCommandHandler';
 import type { StateEvent } from '../types/state-event';
@@ -36,7 +37,7 @@ export type CommandHandlerMap<
  * @param state - Current store state (immutable snapshot used for drafting)
  * @param meta - Metadata for the running command
  * @param commandDefinition - Command to execute
- * @returns A promise resolving to the generated `StateEvent` from the handler
+ * @returns A promise resolving to the generated `StateEvent` from the handler and its result
  */
 export function assignCommandHandler<
 	TStores extends Stores<TStores>,
@@ -47,6 +48,6 @@ export function assignCommandHandler<
 	state: State<TStores, TStoreId>,
 	meta: Meta<TStores, TStoreId>,
 	commandDefinition: Command<TStores, TStoreId, TCommandId> & { id: TCommandId } // weird complex type needed here with the &, didn't fully understand why
-): Promise<StateEvent> {
+): Promise<{ stateEvent: StateEvent; result: CommandResult<TStores, TStoreId, TCommandId> }> {
 	return executeCommandHandler(commandHandlerMap[commandDefinition.id], commandDefinition.data, state, meta);
 }

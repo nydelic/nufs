@@ -11,7 +11,10 @@ import type { StoreInstance } from '$server/engine/types/store';
 export type CommandQueueMap<TStores extends Stores<TStores>> = {
 	[PStoreId in StoreId<TStores>]?: Map<
 		string,
-		fastq.queueAsPromised<QueueWorkerTask<TStores, PStoreId>, StoreInstance<TStores, PStoreId>>
+		fastq.queueAsPromised<
+			QueueWorkerTask<TStores, PStoreId>,
+			{ instance: StoreInstance<TStores, PStoreId>; result: unknown }
+		>
 	>;
 };
 
@@ -23,7 +26,10 @@ export function getCommandQueueForStore<
 	storeId: TStoreId
 ): Map<
 	string,
-	fastq.queueAsPromised<QueueWorkerTask<TStores, TStoreId>, StoreInstance<TStores, TStoreId>>
+	fastq.queueAsPromised<
+		QueueWorkerTask<TStores, TStoreId>,
+		{ instance: StoreInstance<TStores, TStoreId>; result: unknown }
+	>
 > {
 	if (!commandQueueMap[storeId]) {
 		commandQueueMap[storeId] = new Map();

@@ -1,7 +1,7 @@
 import fastq from 'fastq';
 import type { StoreServer, StoreServerSocket } from '$server/namespace/types/store';
 import { type QueueWorkerTask, queueAsyncWorker } from './queueAsyncWorker';
-import type { Stores, StoreId, Command } from '@nufs/common';
+import type { Stores, StoreId, Command, CommandId, CommandResult } from '@nufs/common';
 import type { StoreInstance } from '../types/store';
 import type { StoreMemoryCache } from './storeCache';
 import type { StoreDefinitions } from '$server/store/storeDefinitions';
@@ -18,11 +18,12 @@ import type { ServerHooks } from '$server/engine/types/hooks';
  * @param command - The command to enqueue
  * @param storeIo - Socket.IO namespace/server instance for broadcasting
  * @param socket - The originating socket that submitted the command
- * @returns Promise resolving to the new `StoreInstance` state once the command completes
+ * @returns Promise resolving to the new `StoreInstance` state and command result once the command completes
  */
 export async function queueCommand<
 	TStores extends Stores<TStores>,
-	TStoreId extends StoreId<TStores>
+	TStoreId extends StoreId<TStores>,
+	TCommandId extends CommandId<TStores, TStoreId>
 >(
 	storeDefinitions: StoreDefinitions<TStores>,
 	storeMemoryCache: StoreMemoryCache<TStores>,
@@ -30,13 +31,19 @@ export async function queueCommand<
 	storeId: TStoreId,
 	commandQueues: Map<
 		string,
-		fastq.queueAsPromised<QueueWorkerTask<TStores, TStoreId>, StoreInstance<TStores, TStoreId>>
+		fastq.queueAsPromised<
+			QueueWorkerTask<TStores, TStoreId>,
+			{ instance: StoreInstance<TStores, TStoreId>; result: unknown }
+		>
 	>,
-	command: Command<TStores, TStoreId>,
+	command: Command<TStores, TStoreId, TCommandId>,
 	storeIo: StoreServer<TStores, TStoreId>,
 	socket: StoreServerSocket<TStores, TStoreId>,
 	hooks?: ServerHooks<TStores>
-): Promise<StoreInstance<TStores, TStoreId>> {
+): Promise<{
+	instance: StoreInstance<TStores, TStoreId>;
+	result: CommandResult<TStores, TStoreId, TCommandId>;
+}> {
 	const prefixedInstanceId = `store/${instanceId}`;
 	let commandQueue = commandQueues.get(prefixedInstanceId);
 	if (!commandQueue) {
@@ -44,7 +51,7 @@ export async function queueCommand<
 		commandQueues.set(prefixedInstanceId, commandQueue);
 	}
 
-	return await commandQueue.push({
+	const res = await commandQueue.push({
 		storeDefinitions,
 		storeMemoryCache,
 		instanceId,
@@ -54,4 +61,9 @@ export async function queueCommand<
 		socket,
 		hooks
 	}); // await so try-catch applies
+
+	return res as {
+		instance: StoreInstance<TStores, TStoreId>;
+		result: CommandResult<TStores, TStoreId, TCommandId>;
+	};
 }

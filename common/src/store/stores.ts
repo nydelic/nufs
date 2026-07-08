@@ -32,8 +32,8 @@ export type Stores<T> = {
 		};
 		'command-map': K extends keyof T
 			? 'command-map' extends keyof T[K]
-				? { [SubK in keyof T[K]['command-map']]: { data: unknown } }
-				: Record<string, { data: unknown }>
+				? { [SubK in keyof T[K]['command-map']]: { data: unknown; result?: unknown } }
+				: Record<string, { data: unknown; result?: unknown }>
 			: unknown;
 	};
 };
@@ -213,6 +213,21 @@ export type CommandData<
 > = CommandMap<TStores, TStoreId>[TCommandId] extends { data: infer TData }
 	? TData
 	: never;
+
+/**
+ * Resolve a command's `result` shape for the given store and command id.
+ *
+ * @template TStores - The stores map type.
+ * @template TStoreId - The store type id.
+ * @template TCommandId - The command id.
+ */
+export type CommandResult<
+	TStores extends Stores<TStores>,
+	TStoreId extends StoreId<TStores>,
+	TCommandId extends CommandId<TStores, TStoreId>
+> = CommandMap<TStores, TStoreId>[TCommandId] extends { result: infer TResult }
+	? TResult
+	: void;
 
 // COMMAND TYPES END
 

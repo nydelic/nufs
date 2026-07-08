@@ -1,20 +1,24 @@
 import { cacheStoreInstance, getActiveStoreInstance, type StoreMemoryCache } from './storeCache';
 import type { StoreServer, StoreServerSocket } from '$server/namespace/types/store';
 import { assignCommandHandler } from '../command/assignCommandHandler';
-import type { Stores, StoreId, Command } from '@nufs/common';
+import type { Stores, StoreId, Command, CommandId, CommandResult, CommandData } from '@nufs/common';
 import type { StoreInstance } from '../types/store';
 import { getState } from '../utils/aggregators/getState';
 import type { StoreDefinitions } from '$server/store/storeDefinitions';
-import type { ServerHooks } from '$server/engine/types/hooks';
+import type { ServerHooks, AfterHookArgs } from '$server/engine/types/hooks';
 
 // TODO: while not being suepr expensive, check out fastq if there are better ways to attach data to command which is the same for all commands
 // TODO: because all the map obejcts will not change during any command and are memory references
-export type QueueWorkerTask<TStores extends Stores<TStores>, TStoreId extends StoreId<TStores>> = {
+export type QueueWorkerTask<
+	TStores extends Stores<TStores>,
+	TStoreId extends StoreId<TStores>,
+	TCommandId extends CommandId<TStores, TStoreId> = CommandId<TStores, TStoreId>
+> = {
 	storeDefinitions: StoreDefinitions<TStores>;
 	storeMemoryCache: StoreMemoryCache<TStores>;
 	instanceId: string;
 	storeId: TStoreId;
-	command: Command<TStores, TStoreId>;
+	command: Command<TStores, TStoreId, TCommandId>;
 	storeIo: StoreServer<TStores, TStoreId>;
 	socket: StoreServerSocket<TStores, TStoreId>;
 	hooks?: ServerHooks<TStores>;
@@ -38,7 +42,8 @@ export type QueueWorkerTask<TStores extends Stores<TStores>, TStoreId extends St
  */
 export async function queueAsyncWorker<
 	TStores extends Stores<TStores>,
-	TStoreId extends StoreId<TStores>
+	TStoreId extends StoreId<TStores>,
+	TCommandId extends CommandId<TStores, TStoreId> = CommandId<TStores, TStoreId>
 >({
 	storeDefinitions,
 	storeMemoryCache,
@@ -48,7 +53,10 @@ export async function queueAsyncWorker<
 	storeIo,
 	command,
 	hooks
-}: QueueWorkerTask<TStores, TStoreId>): Promise<StoreInstance<TStores, TStoreId>> {
+}: QueueWorkerTask<TStores, TStoreId, TCommandId>): Promise<{
+	instance: StoreInstance<TStores, TStoreId>;
+	result: CommandResult<TStores, TStoreId, TCommandId>;
+}> {
 	const instance = await getActiveStoreInstance<TStores, TStoreId>(
 		storeDefinitions,
 		storeMemoryCache,
@@ -82,7 +90,12 @@ export async function queueAsyncWorker<
 	}
 
 	// run command
-	const stateEvent = await assignCommandHandler(commandHandlerMap, state, meta, command);
+	const { stateEvent, result } = await assignCommandHandler(
+		commandHandlerMap,
+		state,
+		meta,
+		command
+	);
 
 	const newInstance: StoreInstance<TStores, TStoreId> = {
 		...instance,
@@ -93,12 +106,21 @@ export async function queueAsyncWorker<
 
 	if (storeHooks?.after) {
 		for (const hook of storeHooks.after) {
+			const hookArgs: AfterHookArgs<TStores, TStoreId> = {
+				meta,
+				state: latestState,
+				command: {
+					id: command.id as TCommandId,
+					data: command.data as CommandData<TStores, TStoreId, TCommandId>,
+					result
+				}
+			};
 			if (hook.blocking) {
-				await hook.handler({ meta, state: latestState, command });
+				await hook.handler(hookArgs);
 			} else {
-				const result = hook.handler({ meta, state: latestState, command });
-				if (result instanceof Promise) {
-					result.catch((err) => console.error('Non-blocking AFTER hook failed:', err));
+				const hookResult = hook.handler(hookArgs);
+				if (hookResult instanceof Promise) {
+					hookResult.catch((err) => console.error('Non-blocking AFTER hook failed:', err));
 				}
 			}
 		}
@@ -135,5 +157,5 @@ export async function queueAsyncWorker<
 	// update store in cache
 	cacheStoreInstance(storeMemoryCache, storeId, instanceId, newInstance);
 
-	return newInstance;
+	return { instance: newInstance, result };
 }

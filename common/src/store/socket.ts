@@ -6,6 +6,7 @@ import type {
 	CreateStateResult,
 	Command,
 	CommandId,
+	CommandResult,
 	ValidatedUser
 } from './stores';
 
@@ -87,7 +88,11 @@ export type ClientToServerStoreEvents<
 	 */
 	command<TCommandId extends CommandId<TStores, TStoreId>>(
 		command: Command<TStores, TStoreId, TCommandId>,
-		ack: (ackResult: { success: true } | { success: false; message: string }) => void
+		ack: (
+			ackResult:
+				| { success: true; result: CommandResult<TStores, TStoreId, TCommandId> }
+				| { success: false; message: string }
+		) => void
 	): void;
 
 	/**

@@ -1,4 +1,4 @@
-import type { Stores, StoreId, Meta, State, Command } from '@nufs/common';
+import type { Stores, StoreId, Meta, State, Command, CommandId, CommandResult, CommandData } from '@nufs/common';
 
 /**
  * A hook handler is a function that can be registered to run before or after a command is executed.
@@ -8,16 +8,44 @@ import type { Stores, StoreId, Meta, State, Command } from '@nufs/common';
  * If `blocking` is true, the command will wait for the hook to finish before proceeding.
  * If `blocking` is false or undefined, the command will proceed immediately after the hook is called.
  */
-export type HookHandler<
+export type BeforeHookArgs<
+	TStores extends Stores<TStores>,
+	TStoreId extends StoreId<TStores>
+> = {
+	meta: Meta<TStores, TStoreId>;
+	state: State<TStores, TStoreId>;
+	command: Command<TStores, TStoreId>;
+};
+
+export type AfterHookArgs<
+	TStores extends Stores<TStores>,
+	TStoreId extends StoreId<TStores>
+> = {
+	[TCommandId in CommandId<TStores, TStoreId>]: {
+		meta: Meta<TStores, TStoreId>;
+		state: State<TStores, TStoreId>;
+		command: {
+			id: TCommandId;
+			data: CommandData<TStores, TStoreId, TCommandId>;
+			result: CommandResult<TStores, TStoreId, TCommandId>;
+		};
+	};
+}[CommandId<TStores, TStoreId>];
+
+export type BeforeHookHandler<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores> = StoreId<TStores>
 > = {
 	blocking?: boolean;
-	handler: (args: {
-		meta: Meta<TStores, TStoreId>;
-		state: State<TStores, TStoreId>;
-		command: Command<TStores, TStoreId>;
-	}) => void | Promise<void>;
+	handler: (args: BeforeHookArgs<TStores, TStoreId>) => void | Promise<void>;
+};
+
+export type AfterHookHandler<
+	TStores extends Stores<TStores>,
+	TStoreId extends StoreId<TStores> = StoreId<TStores>
+> = {
+	blocking?: boolean;
+	handler: (args: AfterHookArgs<TStores, TStoreId>) => void | Promise<void>;
 };
 
 /**
@@ -28,7 +56,7 @@ export type HookHandler<
  */
 export type ServerHooks<TStores extends Stores<TStores>> = {
 	[TStoreId in StoreId<TStores>]?: {
-		before?: HookHandler<TStores, TStoreId>[];
-		after?: HookHandler<TStores, TStoreId>[];
+		before?: BeforeHookHandler<TStores, TStoreId>[];
+		after?: AfterHookHandler<TStores, TStoreId>[];
 	};
 };
