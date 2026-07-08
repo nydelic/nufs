@@ -27,6 +27,11 @@ export function initializeSocketNamespace<
 	io.use(async (socket, next) => {
 		try {
 			const token = socket.handshake.auth.token;
+
+			if (typeof token !== 'string') {
+				return next(new Error('Unauthorized (no token provided)'));
+			}
+
 			const isLoggedIn = await validateToken(token);
 
 			if (!isLoggedIn) {

@@ -22,7 +22,7 @@ export function createStoreSocket<
 >(
 	socketUrl: string,
 	storeId: TStoreId,
-	authToken: string,
+	authToken: string | (() => string),
 	onError: (err: Error) => void,
 	onDisconnect: (reason: string) => void
 ): StoreClientSocket<TStores, TStoreId> {
@@ -31,9 +31,13 @@ export function createStoreSocket<
 		{
 			reconnection: true,
 			reconnectionAttempts: 5,
-			auth: {
-				token: authToken
-			}
+			auth:
+				typeof authToken === 'string'
+					? { token: authToken }
+					: (cb) => {
+							const token = authToken();
+							cb({ token });
+						}
 		}
 	);
 	storeSocket.on('connect_error', (err) => {

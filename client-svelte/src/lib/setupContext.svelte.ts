@@ -2,17 +2,13 @@ import type { StoreClientSocket } from '$lib/client';
 import { createStoreSocket } from '$lib/client';
 import type { Stores, StoreId, ObfuscatedState } from '@nufs/common';
 
-export type StoreMeta = {
-	userId: string;
-	instanceId: string;
-};
-
 export class StoreContextContainer<
 	TStores extends Stores<TStores>,
-	TStoreId extends StoreId<TStores>
+	TStoreId extends StoreId<TStores>,
+	TMeta
 > {
 	public storeId: TStoreId;
-	private metaState = $state<StoreMeta | null>(null);
+	private metaState = $state<TMeta | null>(null);
 	private socketState = $state<StoreClientSocket<TStores, TStoreId> | null>(null);
 	private obfuscatedStateState = $state<ObfuscatedState<TStores, TStoreId> | null>(null);
 
@@ -20,18 +16,18 @@ export class StoreContextContainer<
 		this.storeId = storeId;
 	}
 
-	public setStoreMeta(storeMeta: StoreMeta) {
+	public setStoreMeta(storeMeta: TMeta) {
 		if (this.metaState) {
 			console.debug(`Overwriting store meta for store ${String(this.storeId)}`);
 		}
 		this.metaState = storeMeta;
 	}
 
-	public impersonateUser(newUserId: string) {
+	public impersonateUser(newMeta: TMeta) {
 		if (!this.metaState) {
 			throw new Error('Store meta not initialized');
 		}
-		this.metaState.userId = newUserId;
+		this.metaState = newMeta;
 	}
 
 	public meta() {
@@ -69,13 +65,17 @@ export class StoreContextContainer<
 	}
 }
 
-export function setupSocket<TStores extends Stores<TStores>, TStoreId extends StoreId<TStores>>(
+export function setupSocket<
+	TStores extends Stores<TStores>,
+	TStoreId extends StoreId<TStores>,
+	TMeta
+>(
 	socketUrl: string,
 	storeId: TStoreId,
 	onError: (err: Error) => void,
 	onDisconnect: (reason: string) => void,
-	authToken: string,
-	storeCtx: StoreContextContainer<TStores, TStoreId>
+	authToken: string | (() => string),
+	storeCtx: StoreContextContainer<TStores, TStoreId, TMeta>
 ) {
 	console.debug(`Setting up store socket for store type ${String(storeId)}`);
 	const storeSocket = createStoreSocket<TStores, TStoreId>(
@@ -94,10 +94,14 @@ export function setupSocket<TStores extends Stores<TStores>, TStoreId extends St
 	});
 }
 
-export function setupStore<TStores extends Stores<TStores>, TStoreId extends StoreId<TStores>>(
+export function setupStore<
+	TStores extends Stores<TStores>,
+	TStoreId extends StoreId<TStores>,
+	TMeta
+>(
 	storeId: TStoreId,
-	userId: string,
-	storeCtx: StoreContextContainer<TStores, TStoreId>,
+	initialMeta: TMeta,
+	storeCtx: StoreContextContainer<TStores, TStoreId, TMeta>,
 	onError: (err?: Error) => void,
 	onConnect: () => void
 ): {
@@ -110,9 +114,7 @@ export function setupStore<TStores extends Stores<TStores>, TStoreId extends Sto
 	const storeSocket = storeCtx.socket();
 
 	const subscribeHandler = (instanceId: string) => {
-		console.debug(
-			`Subscribing to store ${String(storeId)} with instanceId ${instanceId} and userId ${userId}`
-		);
+		console.debug(`Subscribing to store ${String(storeId)} with instanceId ${instanceId}`);
 		storeSocket.timeout(5000).emit('subscribe', instanceId, (err, receivedState) => {
 			if (err) {
 				onError(err);
@@ -123,7 +125,7 @@ export function setupStore<TStores extends Stores<TStores>, TStoreId extends Sto
 			} else {
 				console.info('Subscribed to store', instanceId);
 
-				storeCtx.setStoreMeta({ userId, instanceId });
+				storeCtx.setStoreMeta(initialMeta);
 				storeCtx.updateObfuscatedState(receivedState);
 
 				onConnect();
