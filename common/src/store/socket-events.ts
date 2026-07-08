@@ -11,9 +11,9 @@ import type {
 } from './stores';
 
 /**
- * Shared Socket.IO event contracts used by both server and client.
+ * Shared event contracts used by both server and client.
  *
- * This file defines two namespaces: `STORE_NAMESPACE` and `STORE_ROOM_NAMESPACE`.
+ * This file defines the namespace: `STORE_NAMESPACE`.
  * Each exposes the client->server and server->client event signatures so the
  * frontend and backend can agree on message shapes with compile-time safety.
  */

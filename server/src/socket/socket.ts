@@ -108,10 +108,15 @@ export function createNufsSocket<
 	socket.join(id);
 
 	// Handle incoming messages from the client
-	ws.on('message', (dataMsg) => {
+	ws.on('message', (dataMsg, isBinary) => {
+		if (isBinary) {
+			console.debug('Binary messages are not supported');
+			return;
+		}
 		try {
 			const message = JSON.parse(dataMsg.toString());
-			if (message.type === 'event') {
+			console.debug(`Received message from socket ${id}:`, message);
+			if (message.event) {
 				const event = message.event;
 				const args = message.args || [];
 				const msgId = message.id;
