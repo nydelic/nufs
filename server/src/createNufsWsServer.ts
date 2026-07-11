@@ -93,9 +93,11 @@ export function createNufsWsServer<TStores extends Stores<TStores>>(
 
 	wss.on('connection', (ws, request) => {
 		const url = new URL(request.url || '', `http://${request.headers.host || 'localhost'}`);
-		const pathname = url.pathname as StoreId<TStores>;
+		// remove first character - a slash
+		const pathname = url.pathname.substring(1);
+		debug(`Incoming connection to store namespace: ${pathname}`);
 
-		const namespace = storeNamespaces[pathname];
+		const namespace = storeNamespaces[pathname as StoreId<TStores>];
 		if (namespace) {
 			namespace.handleConnection(ws, request);
 		} else {

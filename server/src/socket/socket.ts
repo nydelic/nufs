@@ -31,7 +31,6 @@ export interface NufsSocket<
 	id: string;
 	data: TSocketData;
 	rooms: Set<string>;
-	handshake: { auth: { token?: string } };
 	join(room: string): void;
 	leave(room: string): void;
 	on<K extends ClientToServerEventId<TClientToServerEvents & BaseSocketClientToServerEvents>>(
@@ -68,7 +67,6 @@ export async function createNufsSocket<
 	request: IncomingMessage,
 	onconnect: SocketConnectionHandler<TSocketData>
 ): Promise<NufsSocket<TClientToServerEvents, TServerToClientEvents, TSocketData>> {
-	debug('Incoming request to namespace:', request);
 	const id = randomUUID();
 	const parsedUrl = parse(request.url || '', true);
 
@@ -77,17 +75,10 @@ export async function createNufsSocket<
 	const rooms = new Set<string>();
 	const listeners = new Map<string | symbol | number, Function[]>();
 
-	const handshake = {
-		auth: {
-			token: typeof parsedUrl.query.token === 'string' ? parsedUrl.query.token : undefined
-		}
-	};
-
 	const socket: NufsSocket<TClientToServerEvents, TServerToClientEvents, TSocketData> = {
 		id,
 		data,
 		rooms,
-		handshake,
 		join(room: string): void {
 			rooms.add(room);
 			namespace.join(id, room);
