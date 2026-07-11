@@ -13,17 +13,12 @@ import type {
 /**
  * Shared event contracts used by both server and client.
  *
- * This file defines the namespace: `STORE_NAMESPACE`.
  * Each exposes the client->server and server->client event signatures so the
  * frontend and backend can agree on message shapes with compile-time safety.
  */
 
-// STORE NAMESPACE
-/** Socket namespace for live store events. */
-export const STORE_NAMESPACE = '/store';
-
 /**
- * Server -> Client events for the `STORE_NAMESPACE`.
+ * Server -> Client events for the stores.
  *
  * @template TStoreId - Store type id used to resolve the obfuscated state shape.
  */
@@ -41,7 +36,7 @@ export type ServerToClientStoreEvents<
 };
 
 /**
- * Client -> Server events for the `STORE_NAMESPACE`.
+ * Client -> Server events for the stores.
  *
  * @template TStoreId - Store type id.
  */

@@ -3,8 +3,7 @@ import {
 	type ServerToClientStoreEvents,
 	type ClientToServerStoreEvents,
 	type StoreId,
-	type Stores,
-	STORE_NAMESPACE
+	type Stores
 } from '@nufs/common';
 
 export type NufsStoreClient<
@@ -24,7 +23,7 @@ export function createNufsStoreClient<
 	const client = createNufsClient<
 		ClientToServerStoreEvents<TStores, TStoreId>,
 		ServerToClientStoreEvents<TStores, TStoreId>
-	>(new WebSocket(`${url}${STORE_NAMESPACE}/${String(storeId)}`));
+	>(new WebSocket(`${url}/${String(storeId)}`));
 
 	client.onConnect(() => {
 		console.log('Connected to store namespace');

@@ -1,9 +1,8 @@
 import { WebSocket } from 'ws';
 import { randomUUID } from 'crypto';
 import type { IncomingMessage } from 'http';
-import { parse } from 'url';
+import { parse, type UrlWithParsedQuery } from 'url';
 import type { NufsNamespace } from './namespace';
-import { stdout } from 'process';
 
 type BaseEventMap = {
 	[key: string]: (...args: any[]) => void;
@@ -30,7 +29,7 @@ export interface NufsSocket<
 	TSocketData extends {}
 > {
 	id: string;
-	data: Partial<TSocketData>;
+	data: TSocketData;
 	rooms: Set<string>;
 	handshake: { auth: { token?: string } };
 	join(room: string): void;
@@ -54,21 +53,30 @@ function isAckPayloadArgC2S(payload: any): payload is AckPayloadArgC2S {
 	return payload && typeof payload.__ackId === 'string';
 }
 
-export function createNufsSocket<
+export type SocketConnectionHandler<TSocketData extends {}> = (
+	socketId: string,
+	parsedUrl: UrlWithParsedQuery
+) => TSocketData | Promise<TSocketData>;
+
+export async function createNufsSocket<
 	TClientToServerEvents extends BaseEventMap,
 	TServerToClientEvents extends BaseEventMap,
 	TSocketData extends {}
 >(
 	ws: WebSocket,
 	namespace: NufsNamespace<TClientToServerEvents, TServerToClientEvents, TSocketData>,
-	request: IncomingMessage
-): NufsSocket<TClientToServerEvents, TServerToClientEvents, TSocketData> {
+	request: IncomingMessage,
+	onconnect: SocketConnectionHandler<TSocketData>
+): Promise<NufsSocket<TClientToServerEvents, TServerToClientEvents, TSocketData>> {
+	debug('Incoming request to namespace:', request);
 	const id = randomUUID();
-	const data: Partial<TSocketData> = {};
+	const parsedUrl = parse(request.url || '', true);
+
+	const data: TSocketData = await onconnect(id, parsedUrl);
+
 	const rooms = new Set<string>();
 	const listeners = new Map<string | symbol | number, Function[]>();
 
-	const parsedUrl = parse(request.url || '', true);
 	const handshake = {
 		auth: {
 			token: typeof parsedUrl.query.token === 'string' ? parsedUrl.query.token : undefined
@@ -112,9 +120,6 @@ export function createNufsSocket<
 		}
 	};
 
-	// Client joins its own ID room by default
-	socket.join(id);
-
 	// Handle incoming messages from the client
 	ws.on('message', (dataMsg, isBinary) => {
 		if (isBinary) {
@@ -141,10 +146,10 @@ export function createNufsSocket<
 					return arg;
 				});
 
-				const handlers = listeners.get(event);
-				if (handlers) {
-					for (const handler of handlers) {
-						handler(...argsWithAck);
+				const eventHandlers = listeners.get(event);
+				if (eventHandlers) {
+					for (const eventHandler of eventHandlers) {
+						eventHandler(...argsWithAck);
 					}
 				}
 			}

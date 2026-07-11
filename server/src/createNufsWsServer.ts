@@ -1,5 +1,4 @@
 import { WebSocketServer } from 'ws';
-import { STORE_NAMESPACE } from '@nufs/common';
 import type { Stores, StoreId } from '@nufs/common';
 import type { StoreMemoryCache } from './engine/queue/storeCache';
 import type { CommandQueueMap } from './store/commandQueueMap';
@@ -7,7 +6,8 @@ import type { StoreDefinitions } from './store/storeDefinitions';
 import { registerStoreSocketHandlers } from './namespace/handlers/registerStoreSocketHandlers';
 import type { ServerHooks } from './engine/types/hooks';
 import { createNufsNamespace } from './socket/namespace';
-import type { NufsStoreServerNamespace } from './namespace/nufs-socket-server';
+import type { NufsStoreServerNamespace, NufsStoreSocketData } from './namespace/nufs-socket-server';
+import type { SocketConnectionHandler } from './socket/socket';
 
 function typedObjectKeys<T extends object>(obj: T): (keyof T)[] {
 	return Object.keys(obj) as (keyof T)[];
@@ -26,72 +26,62 @@ export type StoresConfig<TStores extends Stores<TStores>> = {
 	};
 };
 
+type StoreNamespaceRecords<TStores extends Stores<TStores>> = {
+	[KStoreId in StoreId<TStores>]?: NufsStoreServerNamespace<TStores, KStoreId>;
+};
+function createStoreNamespaces<TStores extends Stores<TStores>, TStoreId extends StoreId<TStores>>(
+	storeNamespaces: StoreNamespaceRecords<TStores>,
+	storeDefinitions: StoreDefinitions<TStores>,
+	storeMemoryCache: StoreMemoryCache<TStores>,
+	commandQueueMap: CommandQueueMap<TStores>,
+	storeId: TStoreId,
+	storeConfig: StoreConfig,
+	hooks?: ServerHooks<TStores>
+) {
+	const onSocketConnect: SocketConnectionHandler<NufsStoreSocketData<TStores, TStoreId>> = async (
+		socketId,
+		parsedUrl
+	) => {
+		const validatedUser = await storeDefinitions[storeId].auth.validateConnection(
+			socketId,
+			parsedUrl
+		);
+		if (!validatedUser) {
+			throw new Error('Unauthorized');
+		}
+		return { user: validatedUser };
+	};
+	const storeIo: NufsStoreServerNamespace<TStores, TStoreId> = createNufsNamespace(onSocketConnect);
+
+	storeNamespaces[storeId] = storeIo;
+
+	storeIo.onconnect(async (socket) => {
+		registerStoreSocketHandlers(
+			storeDefinitions,
+			storeMemoryCache,
+			commandQueueMap,
+			storeId,
+			storeIo,
+			socket,
+			storeConfig,
+			hooks
+		);
+	});
+}
+
 export function createNufsWsServer<TStores extends Stores<TStores>>(
 	wss: WebSocketServer,
 	storesConfig: StoresConfig<TStores>
 ): void {
-	const storeNamespaces = new Map<string, NufsStoreServerNamespace<TStores, StoreId<TStores>>>();
+	const storeNamespaces: StoreNamespaceRecords<TStores> = {};
 	const commandQueueMap: CommandQueueMap<TStores> = {};
 	const storeMemoryCache: StoreMemoryCache<TStores> = {};
-
-	// MAIN SERVER
-	function createStoreNamespaces<
-		TStores extends Stores<TStores>,
-		TStoreId extends StoreId<TStores>
-	>(
-		storeDefinitions: StoreDefinitions<TStores>,
-		storeMemoryCache: StoreMemoryCache<TStores>,
-		commandQueueMap: CommandQueueMap<TStores>,
-		storeId: TStoreId,
-		storeConfig: StoreConfig,
-		hooks?: ServerHooks<TStores>
-	) {
-		const storeIo: NufsStoreServerNamespace<TStores, TStoreId> = createNufsNamespace();
-		const path = `${STORE_NAMESPACE}/${String(storeId)}`;
-		storeNamespaces.set(path, storeIo);
-
-		// TODO: auth layer
-		const storeValidateToken = storeDefinitions[storeId].auth.validateToken;
-		// io.use(async (socket, next) => {
-		// 	try {
-		// 		const token = socket.handshake.auth.token;
-
-		// 		if (typeof token !== 'string') {
-		// 			return next(new Error('Unauthorized (no token provided)'));
-		// 		}
-
-		// 		const isLoggedIn = await validateToken(token);
-
-		// 		if (!isLoggedIn) {
-		// 			return next(new Error('Unauthorized'));
-		// 		}
-		// 		socket.data.user = isLoggedIn;
-
-		// 		next();
-		// 	} catch (error) {
-		// 		console.error('Socket authentication failed', error);
-		// 		next(new Error('Authentication error'));
-		// 	}
-		// });
-
-		storeIo.on('connection', (socket) => {
-			registerStoreSocketHandlers(
-				storeDefinitions,
-				storeMemoryCache,
-				commandQueueMap,
-				storeId,
-				storeIo,
-				socket,
-				storeConfig,
-				hooks
-			);
-		});
-	}
 
 	const availableStores = typedObjectKeys(storesConfig.controlMap);
 	for (const storeId of availableStores) {
 		process.stdout.write(`Creating store namespaces for store: ${String(storeId)}\n`);
-		createStoreNamespaces<TStores, typeof storeId>(
+		createStoreNamespaces(
+			storeNamespaces,
 			storesConfig.controlMap,
 			storeMemoryCache,
 			commandQueueMap,
@@ -103,9 +93,9 @@ export function createNufsWsServer<TStores extends Stores<TStores>>(
 
 	wss.on('connection', (ws, request) => {
 		const url = new URL(request.url || '', `http://${request.headers.host || 'localhost'}`);
-		const pathname = url.pathname;
+		const pathname = url.pathname as StoreId<TStores>;
 
-		const namespace = storeNamespaces.get(pathname);
+		const namespace = storeNamespaces[pathname];
 		if (namespace) {
 			namespace.handleConnection(ws, request);
 		} else {

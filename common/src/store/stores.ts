@@ -16,10 +16,10 @@ type AnyMap = Map<any, any>;
  * - `validated-user`: Per-socket validated user data shape.
  * - `create`: Create payload and result shapes.
  *
- * @template T - The generic type parameter that represents the shape of the stores.
+ * @template TStoreMap - The generic type parameter that represents the shape of the stores.
  */
-export type Stores<T> = {
-	[K in keyof T]: {
+export type Stores<TStoreMap extends Record<string, any>> = {
+	[KStoreMap in keyof TStoreMap]: {
 		state: Objectish;
 		'obfuscated-state': Objectish;
 		meta: Objectish;
@@ -30,9 +30,14 @@ export type Stores<T> = {
 			payload: Objectish;
 			result: Objectish;
 		};
-		'command-map': K extends keyof T
-			? 'command-map' extends keyof T[K]
-				? { [SubK in keyof T[K]['command-map']]: { data: unknown; result?: unknown } }
+		'command-map': KStoreMap extends keyof TStoreMap
+			? 'command-map' extends keyof TStoreMap[KStoreMap]
+				? {
+						[SubK in keyof TStoreMap[KStoreMap]['command-map']]: {
+							data: unknown;
+							result?: unknown;
+						};
+					}
 				: Record<string, { data: unknown; result?: unknown }>
 			: unknown;
 	};
@@ -184,10 +189,7 @@ export type CommandId<
 export type Command<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores>,
-	TCommandId extends keyof CommandMap<TStores, TStoreId> = CommandId<
-		TStores,
-		TStoreId
-	>
+	TCommandId extends keyof CommandMap<TStores, TStoreId> = CommandId<TStores, TStoreId>
 > = TCommandId extends any
 	? {
 			id: TCommandId;
@@ -210,9 +212,7 @@ export type CommandData<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores>,
 	TCommandId extends CommandId<TStores, TStoreId>
-> = CommandMap<TStores, TStoreId>[TCommandId] extends { data: infer TData }
-	? TData
-	: never;
+> = CommandMap<TStores, TStoreId>[TCommandId] extends { data: infer TData } ? TData : never;
 
 /**
  * Resolve a command's `result` shape for the given store and command id.
@@ -225,9 +225,7 @@ export type CommandResult<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores>,
 	TCommandId extends CommandId<TStores, TStoreId>
-> = CommandMap<TStores, TStoreId>[TCommandId] extends { result: infer TResult }
-	? TResult
-	: void;
+> = CommandMap<TStores, TStoreId>[TCommandId] extends { result: infer TResult } ? TResult : void;
 
 // COMMAND TYPES END
 

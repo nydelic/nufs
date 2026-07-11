@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { IncomingMessage } from 'http';
-import { createNufsSocket, type NufsSocket } from './socket';
+import { createNufsSocket, type NufsSocket, type SocketConnectionHandler } from './socket';
 
 export interface NufsNamespace<
 	TClientToServerEvents extends {},
@@ -11,9 +11,10 @@ export interface NufsNamespace<
 	rooms: Map<string, Set<string>>;
 	join(socketId: string, room: string): void;
 	leave(socketId: string, room: string): void;
-	on(
-		event: 'connection',
-		handler: (socket: NufsSocket<TClientToServerEvents, TServerToClientEvents, TSocketData>) => void
+	onconnect(
+		socketConnectionHandler: (
+			socket: NufsSocket<TClientToServerEvents, TServerToClientEvents, TSocketData>
+		) => void
 	): void;
 	handleConnection(ws: WebSocket, request: IncomingMessage): Promise<void>;
 }
@@ -22,13 +23,15 @@ export function createNufsNamespace<
 	TClientToServerEvents extends {},
 	TServerToClientEvents extends {},
 	TSocketData extends {}
->(): NufsNamespace<TClientToServerEvents, TServerToClientEvents, TSocketData> {
+>(
+	socketOnConnect: SocketConnectionHandler<TSocketData>
+): NufsNamespace<TClientToServerEvents, TServerToClientEvents, TSocketData> {
 	const sockets = new Map<
 		string,
 		NufsSocket<TClientToServerEvents, TServerToClientEvents, TSocketData>
 	>();
 	const rooms = new Map<string, Set<string>>();
-	const socketHandlers: Array<
+	const socketConnectionHandlers: Array<
 		(socket: NufsSocket<TClientToServerEvents, TServerToClientEvents, TSocketData>) => void
 	> = [];
 
@@ -50,21 +53,19 @@ export function createNufsNamespace<
 				}
 			}
 		},
-		on(event, handler): void {
-			if (event === 'connection') {
-				socketHandlers.push(handler);
-			}
+		onconnect(socketConnectionHandler): void {
+			socketConnectionHandlers.push(socketConnectionHandler);
 		},
 		async handleConnection(ws: WebSocket, request: IncomingMessage): Promise<void> {
-			const socket = createNufsSocket<TClientToServerEvents, TServerToClientEvents, TSocketData>(
-				ws,
-				namespace,
-				request
-			);
+			const socket = await createNufsSocket<
+				TClientToServerEvents,
+				TServerToClientEvents,
+				TSocketData
+			>(ws, namespace, request, socketOnConnect);
 			sockets.set(socket.id, socket);
 
-			for (const handler of socketHandlers) {
-				handler(socket);
+			for (const socketConnectionHandler of socketConnectionHandlers) {
+				socketConnectionHandler(socket);
 			}
 		}
 	};

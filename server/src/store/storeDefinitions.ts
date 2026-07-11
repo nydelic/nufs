@@ -10,6 +10,7 @@ import type {
 	ValidatedUser
 } from '@nufs/common';
 import type { StoreInstance } from '$server/engine/types/store';
+import type { UrlWithParsedQuery } from 'url';
 
 /**
  * Persist the store instance update into db.
@@ -77,13 +78,17 @@ export type MetaBuilder<TStores extends Stores<TStores>, TStoreId extends StoreI
 ) => Promise<Meta<TStores, TStoreId>>;
 
 /**
- * ValidateToken is a function type that validates a token and returns the corresponding validated user.
+ * ValidateConnection is a function type that validates a socket connection and returns the corresponding validated user.
  *
  * @template TStores - The generic type parameter that represents the shape of the stores.
  * @template TStoreId - The specific store identifier within the stores.
  */
-export type ValidateToken<TStores extends Stores<TStores>, TStoreId extends StoreId<TStores>> = (
-	token: string
+export type ValidateConnection<
+	TStores extends Stores<TStores>,
+	TStoreId extends StoreId<TStores>
+> = (
+	socketId: string,
+	parsedUrl: UrlWithParsedQuery
 ) => Promise<ValidatedUser<TStores, TStoreId> | false>;
 
 export type StoreDefinitions<TStores extends Stores<TStores>> = {
@@ -116,7 +121,7 @@ export type StoreDefinitions<TStores extends Stores<TStores>> = {
 		 * Registry for auth related functionality for each supported store.
 		 */
 		auth: {
-			validateToken: ValidateToken<TStores, PStoreId>;
+			validateConnection: ValidateConnection<TStores, PStoreId>;
 		};
 	};
 };
