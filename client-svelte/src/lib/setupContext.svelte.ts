@@ -1,5 +1,9 @@
 import type { Stores, StoreId, ObfuscatedState } from '@nufs/common';
-import { createNufsStoreClient, type NufsStoreClient } from '@nufs/client';
+import {
+	createNufsStoreClient,
+	type BuildConnnectionQuery,
+	type NufsStoreClient
+} from '@nufs/client';
 
 export class StoreContextContainer<
 	TStores extends Stores<TStores>,
@@ -64,36 +68,7 @@ export class StoreContextContainer<
 	}
 }
 
-export function setupSocket<
-	TStores extends Stores<TStores>,
-	TStoreId extends StoreId<TStores>,
-	TMeta
->(
-	socketUrl: string,
-	storeId: TStoreId,
-	onError: (err: Error) => void,
-	onDisconnect: (reason: string) => void,
-	authToken: string | (() => string),
-	storeCtx: StoreContextContainer<TStores, TStoreId, TMeta>
-) {
-	console.debug(`Setting up store socket for store type ${String(storeId)}`);
-	const storeSocket = createNufsStoreClient<TStores, TStoreId>(
-		socketUrl,
-		storeId
-		// authToken,
-		// onError,
-		// onDisconnect
-	);
-	if (storeCtx.socketInitialized()) {
-		throw new Error('Store socket already initialized');
-	}
-	storeCtx.setSocket(storeSocket);
-	// storeSocket.on('connect', () => {
-	// 	console.debug('(Re)Connected to store server');
-	// });
-}
-
-export function setupStore<
+export async function setupContext<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores>,
 	TMeta
@@ -101,14 +76,20 @@ export function setupStore<
 	storeId: TStoreId,
 	initialMeta: TMeta,
 	storeCtx: StoreContextContainer<TStores, TStoreId, TMeta>,
+	serverOrigin: string,
+	buildConnectionQuery: BuildConnnectionQuery,
 	onError: (err?: Error) => void,
-	onConnect: () => void
-): {
+	onSubscribed: () => void
+): Promise<{
 	subscribe: (instanceId: string) => void;
-} {
-	if (!storeCtx.socket()) {
-		throw new Error('Store socket not initialized');
-	}
+}> {
+	const connectedSocket = await createNufsStoreClient<TStores, TStoreId>(
+		serverOrigin,
+		storeId,
+		buildConnectionQuery,
+		onError
+	);
+	storeCtx.setSocket(connectedSocket);
 
 	const storeSocket = storeCtx.socket();
 
@@ -127,7 +108,7 @@ export function setupStore<
 				storeCtx.setStoreMeta(initialMeta);
 				storeCtx.updateObfuscatedState(receivedState);
 
-				onConnect();
+				onSubscribed();
 
 				storeSocket.addEventListener('stateUpdate', (newObfuscatedState) => {
 					storeCtx.updateObfuscatedState(newObfuscatedState);
@@ -136,22 +117,6 @@ export function setupStore<
 		});
 	};
 	return {
-		subscribe: (instanceId: string) => {
-			storeSocket.onConnect(() => {
-				console.log('CONNECTED - SUBSCRIBING');
-
-				subscribeHandler(instanceId);
-			});
-
-			// Logic: If already connected, subscribe. Otherwise, wait for 'connect' event.
-			// if (storeSocket.connected) {
-			// subscribeHandler(instanceId);
-			// } else {
-			// 	console.debug('Waiting for store socket to connect...');
-			// 	storeSocket.once('connect', () => {
-			// 		subscribeHandler(instanceId);
-			// 	});
-			// }
-		}
+		subscribe: subscribeHandler
 	};
 }

@@ -14,20 +14,34 @@ export type NufsStoreClient<
 	ServerToClientStoreEvents<TStores, TStoreId>
 >;
 
-export function createNufsStoreClient<
+export type BuildConnnectionQuery = () => Record<string, string> | Promise<Record<string, string>>;
+
+export async function createNufsStoreClient<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores>
->(url: string, storeId: TStoreId): NufsStoreClient<TStores, TStoreId> {
-	console.debug(`Creating NufsStoreClient for store ${String(storeId)} at ${url}`);
+>(
+	serverOrigin: string,
+	storeId: TStoreId,
+	buildConnectionQuery: BuildConnnectionQuery,
+	onError?: (err?: Error) => void
+): Promise<NufsStoreClient<TStores, TStoreId>> {
+	const wsUrl = new URL(`/${String(storeId)}`, serverOrigin);
+	console.debug(`Creating NufsStoreClient to connect to ${wsUrl.toString()}`);
+
+	try {
+		const queryParams = new URLSearchParams(await buildConnectionQuery());
+		wsUrl.search = queryParams.toString();
+	} catch (error) {
+		console.error('Error building connection query:', error);
+		onError?.(
+			error instanceof Error ? error : new Error('unknown error building connection query')
+		);
+	}
 
 	const client = createNufsClient<
 		ClientToServerStoreEvents<TStores, TStoreId>,
 		ServerToClientStoreEvents<TStores, TStoreId>
-	>(new WebSocket(`${url}/${String(storeId)}`));
-
-	client.onConnect(() => {
-		console.log('Connected to store namespace');
-	});
+	>(new WebSocket(wsUrl.toString()));
 
 	client.onDisconnect((code, reason) => {
 		console.log(`Disconnected from store namespace. Code: ${code}, Reason: ${reason}`);
@@ -35,7 +49,14 @@ export function createNufsStoreClient<
 
 	client.onError((error) => {
 		console.error('Error in store namespace connection:', error);
+		onError?.(error instanceof Error ? error : new Error('unknown error in store namespace'));
 	});
 
+	await new Promise<void>((resolve) => {
+		client.onConnect(() => {
+			console.log('Connected to store namespace');
+			resolve();
+		});
+	});
 	return client;
 }
