@@ -27,7 +27,7 @@ export type ServerToClientStoreEvents<
 	TStoreId extends StoreId<TStores>
 > = {
 	/**
-	 * The main live update stream. Emits an obfuscated state tailored to the
+	 * The main live update stream. Sends an obfuscated state tailored to the
 	 * receiving player.
 	 *
 	 * @param obfuscatedState - Per-player view of the state

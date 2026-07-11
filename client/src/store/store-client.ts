@@ -43,8 +43,8 @@ export async function createNufsStoreClient<
 		ServerToClientStoreEvents<TStores, TStoreId>
 	>(new WebSocket(wsUrl.toString()));
 
-	client.onDisconnect((code, reason) => {
-		console.log(`Disconnected from store namespace. Code: ${code}, Reason: ${reason}`);
+	client.onClose((code, reason) => {
+		console.debug(`Disconnected from store namespace. Code: ${code}, Reason: ${reason}`);
 	});
 
 	client.onError((error) => {
@@ -53,8 +53,10 @@ export async function createNufsStoreClient<
 	});
 
 	await new Promise<void>((resolve) => {
-		client.onConnect(() => {
-			console.log('Connected to store namespace');
+		client.onOpen(() => {
+			console.debug(
+				`Connection opened to store namespace ${String(storeId)} at ${wsUrl.toString()}`
+			);
 			resolve();
 		});
 	});

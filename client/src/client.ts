@@ -9,10 +9,10 @@ interface NufsPayload {
 
 export type NufsClient<C2SEvents extends NufsEventsMap, S2CEvents extends NufsEventsMap> = {
 	// Native lifecycle binders
-	onConnect: (listener: () => void) => void;
-	offConnect: (listener: () => void) => void;
-	onDisconnect: (listener: (code: number, reason: string) => void) => void;
-	offDisconnect: (listener: (code: number, reason: string) => void) => void;
+	onOpen: (listener: () => void) => void;
+	offOpen: (listener: () => void) => void;
+	onClose: (listener: (code: number, reason: string) => void) => void;
+	offClose: (listener: (code: number, reason: string) => void) => void;
 	onError: (listener: (error: Event) => void) => void;
 	offError: (listener: (error: Event) => void) => void;
 
@@ -45,8 +45,8 @@ export function createNufsClient<C2SEvents extends NufsEventsMap, S2CEvents exte
 	const ackCallbacks = new Map<string | number, Function>();
 
 	// Native lifecycle events (Now supporting multiple listeners)
-	const connectListeners = new Set<() => void>();
-	const disconnectListeners = new Set<(code: number, reason: string) => void>();
+	const openListeners = new Set<() => void>();
+	const closeListeners = new Set<(code: number, reason: string) => void>();
 	const errorListeners = new Set<(error: Event) => void>();
 
 	// ==========================================
@@ -56,11 +56,11 @@ export function createNufsClient<C2SEvents extends NufsEventsMap, S2CEvents exte
 	// ws.removeEventListener later if we want to destroy the client entirely.
 
 	const handleOpen = () => {
-		connectListeners.forEach((fn) => fn());
+		openListeners.forEach((fn) => fn());
 	};
 
 	const handleClose = (e: CloseEvent) => {
-		disconnectListeners.forEach((fn) => fn(e.code, e.reason));
+		closeListeners.forEach((fn) => fn(e.code, e.reason));
 	};
 
 	const handleError = (e: Event) => {
@@ -113,18 +113,18 @@ export function createNufsClient<C2SEvents extends NufsEventsMap, S2CEvents exte
 	// ==========================================
 	return {
 		// Native lifecycle binders
-		onConnect: (listener: () => void): void => {
-			connectListeners.add(listener);
+		onOpen: (listener: () => void): void => {
+			openListeners.add(listener);
 		},
-		offConnect: (listener: () => void): void => {
-			connectListeners.delete(listener);
+		offOpen: (listener: () => void): void => {
+			openListeners.delete(listener);
 		},
 
-		onDisconnect: (listener: (code: number, reason: string) => void): void => {
-			disconnectListeners.add(listener);
+		onClose: (listener: (code: number, reason: string) => void): void => {
+			closeListeners.add(listener);
 		},
-		offDisconnect: (listener: (code: number, reason: string) => void): void => {
-			disconnectListeners.delete(listener);
+		offClose: (listener: (code: number, reason: string) => void): void => {
+			closeListeners.delete(listener);
 		},
 
 		onError: (listener: (error: Event) => void): void => {
@@ -183,8 +183,8 @@ export function createNufsClient<C2SEvents extends NufsEventsMap, S2CEvents exte
 			ws.close();
 
 			customListeners.clear();
-			connectListeners.clear();
-			disconnectListeners.clear();
+			openListeners.clear();
+			closeListeners.clear();
 			errorListeners.clear();
 		}
 	};

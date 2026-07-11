@@ -144,7 +144,7 @@ export async function queueAsyncWorker<
 					state: latestState,
 					meta: meta
 				});
-				clientSocket.emit('stateUpdate', obfuscatedState);
+				clientSocket.send('stateUpdate', obfuscatedState);
 			} else {
 				// weird if we end up here, but maybe during connection state? let's not throw
 			}

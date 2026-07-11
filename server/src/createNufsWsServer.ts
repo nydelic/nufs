@@ -1,11 +1,11 @@
-import { WebSocketServer } from 'ws';
+import { WebSocketServer, WebSocket } from 'ws';
 import type { Stores, StoreId } from '@nufs/common';
 import type { StoreMemoryCache } from './engine/queue/storeCache';
 import type { CommandQueueMap } from './store/commandQueueMap';
 import type { StoreDefinitions } from './store/storeDefinitions';
 import { registerStoreSocketHandlers } from './namespace/handlers/registerStoreSocketHandlers';
 import type { ServerHooks } from './engine/types/hooks';
-import { createNufsNamespace } from './socket/namespace';
+import { createNufsNamespace, type NufsWsMessageControl } from './socket/namespace';
 import type { NufsStoreServerNamespace, NufsStoreSocketData } from './namespace/nufs-socket-server';
 import type { SocketConnectionHandler } from './socket/socket';
 
@@ -99,7 +99,42 @@ export function createNufsWsServer<TStores extends Stores<TStores>>(
 
 		const namespace = storeNamespaces[pathname as StoreId<TStores>];
 		if (namespace) {
-			namespace.handleConnection(ws, request);
+			let nsReadyToProcessMessages:
+				| false
+				| ((message: WebSocket.RawData, isBinary: boolean) => void) = false;
+			let bufferedMessages: Array<{ message: WebSocket.RawData; isBinary: boolean }> = [];
+			const messageControl: NufsWsMessageControl = {
+				ws: ws,
+				startProcessingMessages: (
+					handleWSMessage: (message: WebSocket.RawData, isBinary: boolean) => void
+				) => {
+					debug(
+						`Starting to process ${bufferedMessages.length} buffered messages for namespace ${pathname}`
+					);
+					for (const { message, isBinary } of bufferedMessages) {
+						handleWSMessage(message, isBinary);
+					}
+					nsReadyToProcessMessages = handleWSMessage;
+					bufferedMessages = [];
+				}
+			};
+			// ws on 'message' should be called this early NOT asynchronously
+			function handleMessages(message: WebSocket.RawData, isBinary: boolean) {
+				if (!nsReadyToProcessMessages) {
+					debug(`Buffering message for namespace ${pathname}`);
+					bufferedMessages.push({ message, isBinary });
+				} else {
+					nsReadyToProcessMessages(message, isBinary);
+				}
+			}
+			ws.on('message', handleMessages);
+			namespace
+				.handleConnection(messageControl, request)
+				.then()
+				.catch((err) => {
+					console.error(`Error setting up connection for namespace ${pathname}:`, err);
+					ws.close(1011, 'Internal server error');
+				});
 		} else {
 			ws.close(1008, 'Invalid namespace');
 		}

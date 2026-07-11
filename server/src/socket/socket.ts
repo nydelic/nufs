@@ -8,16 +8,17 @@ type BaseEventMap = {
 	[key: string]: (...args: any[]) => void;
 };
 
-type ClientToServerEventId<T extends BaseEventMap> = T extends {
+type EventId<T extends BaseEventMap> = T extends {
 	[K in infer U]: (...args: any[]) => void;
 }
 	? U
 	: never;
 
-type ClientToServerEventArgs<
-	T extends BaseEventMap,
-	K extends ClientToServerEventId<T>
-> = T[K] extends (...args: infer A) => void ? A : never;
+type EventArgs<T extends BaseEventMap, K extends EventId<T>> = T[K] extends (
+	...args: infer A
+) => void
+	? A
+	: never;
 
 type BaseSocketClientToServerEvents = {
 	disconnect: () => void;
@@ -33,15 +34,13 @@ export interface NufsSocket<
 	rooms: Set<string>;
 	join(room: string): void;
 	leave(room: string): void;
-	on<K extends ClientToServerEventId<TClientToServerEvents & BaseSocketClientToServerEvents>>(
+	on<K extends EventId<TClientToServerEvents & BaseSocketClientToServerEvents>>(
 		event: K,
-		handler: (
-			...args: ClientToServerEventArgs<TClientToServerEvents & BaseSocketClientToServerEvents, K>
-		) => void
+		handler: (...args: EventArgs<TClientToServerEvents & BaseSocketClientToServerEvents, K>) => void
 	): void;
-	emit<K extends keyof TServerToClientEvents>(
+	send<K extends EventId<TServerToClientEvents>>(
 		event: K,
-		...args: Parameters<TServerToClientEvents[K]>
+		...args: EventArgs<TServerToClientEvents, K>
 	): void;
 }
 
@@ -66,31 +65,34 @@ export async function createNufsSocket<
 	namespace: NufsNamespace<TClientToServerEvents, TServerToClientEvents, TSocketData>,
 	request: IncomingMessage,
 	onconnect: SocketConnectionHandler<TSocketData>
-): Promise<NufsSocket<TClientToServerEvents, TServerToClientEvents, TSocketData>> {
-	const id = randomUUID();
+): Promise<{
+	socket: NufsSocket<TClientToServerEvents, TServerToClientEvents, TSocketData>;
+	handleMessage: (dataMsg: WebSocket.RawData, isBinary: boolean) => void;
+}> {
+	const socketId = randomUUID();
+	const listeners = new Map<string | symbol | number, Function[]>();
 	const parsedUrl = parse(request.url || '', true);
 
-	const data: TSocketData = await onconnect(id, parsedUrl);
+	const data: TSocketData = await onconnect(socketId, parsedUrl);
 
 	const rooms = new Set<string>();
-	const listeners = new Map<string | symbol | number, Function[]>();
 
 	const socket: NufsSocket<TClientToServerEvents, TServerToClientEvents, TSocketData> = {
-		id,
+		id: socketId,
 		data,
 		rooms,
 		join(room: string): void {
 			rooms.add(room);
-			namespace.join(id, room);
+			namespace.join(socketId, room);
 		},
 		leave(room: string): void {
 			rooms.delete(room);
-			namespace.leave(id, room);
+			namespace.leave(socketId, room);
 		},
-		on<K extends ClientToServerEventId<TClientToServerEvents & BaseSocketClientToServerEvents>>(
+		on<K extends EventId<TClientToServerEvents & BaseSocketClientToServerEvents>>(
 			event: K,
 			handler: (
-				...args: ClientToServerEventArgs<TClientToServerEvents & BaseSocketClientToServerEvents, K>
+				...args: EventArgs<TClientToServerEvents & BaseSocketClientToServerEvents, K>
 			) => void
 		): void {
 			if (!listeners.has(event)) {
@@ -98,9 +100,9 @@ export async function createNufsSocket<
 			}
 			listeners.get(event)!.push(handler);
 		},
-		emit<K extends keyof TServerToClientEvents>(
+		send<K extends EventId<TServerToClientEvents>>(
 			event: K,
-			...args: Parameters<TServerToClientEvents[K]>
+			...args: EventArgs<TServerToClientEvents, K>
 		): void {
 			const message = {
 				type: 'event',
@@ -111,15 +113,14 @@ export async function createNufsSocket<
 		}
 	};
 
-	// Handle incoming messages from the client
-	ws.on('message', (dataMsg, isBinary) => {
+	function handleMessage(dataMsg: WebSocket.RawData, isBinary: boolean) {
 		if (isBinary) {
 			debug('Binary messages are not supported');
 			return;
 		}
 		try {
 			const message = JSON.parse(dataMsg.toString());
-			debug(`Received message from socket ${id}:`, message);
+			debug(`Received message from socket ${socketId}:`, message);
 			if (message.event) {
 				const event = message.event;
 				const args = message.args || [];
@@ -131,6 +132,7 @@ export async function createNufsSocket<
 								__ackId: arg.__ackId,
 								args: ackArgs
 							};
+							debug(`Sending acknowledgment for event '${event}' with args:`, ackArgs);
 							ws.send(JSON.stringify(ackMessage));
 						};
 					}
@@ -138,22 +140,26 @@ export async function createNufsSocket<
 				});
 
 				const eventHandlers = listeners.get(event);
+				debug(`Handling event '${event}' with args:`, argsWithAck);
 				if (eventHandlers) {
+					debug(`Invoking ${eventHandlers.length} handlers for event '${event}'`);
 					for (const eventHandler of eventHandlers) {
 						eventHandler(...argsWithAck);
 					}
+				} else {
+					console.error(`No handlers registered for event '${event}'`);
 				}
 			}
 		} catch (e) {
 			console.error('Failed to parse incoming message', e);
 		}
-	});
+	}
 
 	ws.on('close', () => {
 		for (const room of [...rooms]) {
 			socket.leave(room);
 		}
-		namespace.sockets.delete(id);
+		namespace.sockets.delete(socketId);
 		const disconnectHandlers = listeners.get('disconnect');
 		if (disconnectHandlers) {
 			for (const handler of disconnectHandlers) {
@@ -162,5 +168,5 @@ export async function createNufsSocket<
 		}
 	});
 
-	return socket;
+	return { socket, handleMessage };
 }

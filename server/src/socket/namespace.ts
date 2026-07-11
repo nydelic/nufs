@@ -2,6 +2,13 @@ import type { WebSocket } from 'ws';
 import type { IncomingMessage } from 'http';
 import { createNufsSocket, type NufsSocket, type SocketConnectionHandler } from './socket';
 
+export type NufsWsMessageControl = {
+	ws: WebSocket;
+	startProcessingMessages: (
+		handleWSMessage: (message: WebSocket.RawData, isBinary: boolean) => void
+	) => void;
+};
+
 export interface NufsNamespace<
 	TClientToServerEvents extends {},
 	TServerToClientEvents extends {},
@@ -16,7 +23,7 @@ export interface NufsNamespace<
 			socket: NufsSocket<TClientToServerEvents, TServerToClientEvents, TSocketData>
 		) => void
 	): void;
-	handleConnection(ws: WebSocket, request: IncomingMessage): Promise<void>;
+	handleConnection(messageControl: NufsWsMessageControl, request: IncomingMessage): Promise<void>;
 }
 
 export function createNufsNamespace<
@@ -56,17 +63,24 @@ export function createNufsNamespace<
 		onconnect(socketConnectionHandler): void {
 			socketConnectionHandlers.push(socketConnectionHandler);
 		},
-		async handleConnection(ws: WebSocket, request: IncomingMessage): Promise<void> {
-			const socket = await createNufsSocket<
+		async handleConnection(
+			messageControl: NufsWsMessageControl,
+			request: IncomingMessage
+		): Promise<void> {
+			const { socket, handleMessage } = await createNufsSocket<
 				TClientToServerEvents,
 				TServerToClientEvents,
 				TSocketData
-			>(ws, namespace, request, socketOnConnect);
+			>(messageControl.ws, namespace, request, socketOnConnect);
 			sockets.set(socket.id, socket);
+
+			debug(`Socket connected with ID: ${socket.id} and data:`, socket.data);
 
 			for (const socketConnectionHandler of socketConnectionHandlers) {
 				socketConnectionHandler(socket);
 			}
+
+			messageControl.startProcessingMessages(handleMessage);
 		}
 	};
 
