@@ -1,6 +1,14 @@
-import type { StoreClientSocket } from '$lib/client';
-import { createStoreSocket } from '$lib/client';
 import type { Stores, StoreId, ObfuscatedState } from '@nufs/common';
+import {
+	createNufsStoreClient,
+	type BuildConnnectionQuery,
+	type NufsStoreClient,
+	nufs
+} from '@nufs/client';
+
+if (import.meta.env.DEV) {
+	nufs.enableDebug();
+}
 
 export class StoreContextContainer<
 	TStores extends Stores<TStores>,
@@ -9,7 +17,7 @@ export class StoreContextContainer<
 > {
 	public storeId: TStoreId;
 	private metaState = $state<TMeta | null>(null);
-	private socketState = $state<StoreClientSocket<TStores, TStoreId> | null>(null);
+	private socketState = $state<NufsStoreClient<TStores, TStoreId> | null>(null);
 	private obfuscatedStateState = $state<ObfuscatedState<TStores, TStoreId> | null>(null);
 
 	constructor(storeId: TStoreId) {
@@ -18,7 +26,7 @@ export class StoreContextContainer<
 
 	public setStoreMeta(storeMeta: TMeta) {
 		if (this.metaState) {
-			console.debug(`Overwriting store meta for store ${String(this.storeId)}`);
+			nufs.debug(`Overwriting store meta for store ${String(this.storeId)}`);
 		}
 		this.metaState = storeMeta;
 	}
@@ -37,13 +45,13 @@ export class StoreContextContainer<
 		return this.metaState;
 	}
 
-	public setSocket(socket: StoreClientSocket<TStores, TStoreId>) {
+	public setSocket(socket: NufsStoreClient<TStores, TStoreId>) {
 		if (this.socketState) {
 			throw new Error('Store socket already initialized');
 		}
 		this.socketState = socket;
 	}
-	public socket(): StoreClientSocket<TStores, TStoreId> {
+	public socket(): NufsStoreClient<TStores, TStoreId> {
 		if (!this.socketState) {
 			throw new Error('Store socket not initialized');
 		}
@@ -65,88 +73,59 @@ export class StoreContextContainer<
 	}
 }
 
-export function setupSocket<
+export async function setupContext<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores>,
 	TMeta
->(
-	socketUrl: string,
-	storeId: TStoreId,
-	onError: (err: Error) => void,
-	onDisconnect: (reason: string) => void,
-	authToken: string | (() => string),
-	storeCtx: StoreContextContainer<TStores, TStoreId, TMeta>
-) {
-	console.debug(`Setting up store socket for store type ${String(storeId)}`);
-	const storeSocket = createStoreSocket<TStores, TStoreId>(
-		socketUrl,
-		storeId,
-		authToken,
-		onError,
-		onDisconnect
-	);
-	if (storeCtx.socketInitialized()) {
-		throw new Error('Store socket already initialized');
-	}
-	storeCtx.setSocket(storeSocket);
-	storeSocket.on('connect', () => {
-		console.debug('(Re)Connected to store server');
-	});
-}
-
-export function setupStore<
-	TStores extends Stores<TStores>,
-	TStoreId extends StoreId<TStores>,
-	TMeta
->(
-	storeId: TStoreId,
-	initialMeta: TMeta,
-	storeCtx: StoreContextContainer<TStores, TStoreId, TMeta>,
-	onError: (err?: Error) => void,
-	onConnect: () => void
-): {
+>({
+	storeCtx,
+	storeId,
+	initialMeta,
+	serverOrigin,
+	buildConnectionQuery,
+	onReject,
+	onSubscribed
+}: {
+	storeId: TStoreId;
+	initialMeta: TMeta;
+	storeCtx: StoreContextContainer<TStores, TStoreId, TMeta>;
+	serverOrigin: string;
+	buildConnectionQuery: BuildConnnectionQuery;
+	onReject: () => void;
+	onSubscribed: () => void;
+}): Promise<{
 	subscribe: (instanceId: string) => void;
-} {
-	if (!storeCtx.socket()) {
-		throw new Error('Store socket not initialized');
-	}
+}> {
+	const connectedSocket = await createNufsStoreClient<TStores, TStoreId>(
+		serverOrigin,
+		storeId,
+		buildConnectionQuery,
+		onReject
+	);
+	storeCtx.setSocket(connectedSocket);
 
 	const storeSocket = storeCtx.socket();
 
 	const subscribeHandler = (instanceId: string) => {
-		console.debug(`Subscribing to store ${String(storeId)} with instanceId ${instanceId}`);
-		storeSocket.timeout(5000).emit('subscribe', instanceId, (err, receivedState) => {
-			if (err) {
-				onError(err);
-				return;
-			}
+		nufs.debug(`Subscribing to store ${String(storeId)} with instanceId ${instanceId}`);
+		storeSocket.send('subscribe', instanceId, (receivedState) => {
 			if (!receivedState) {
-				onError(new Error('Server rejected subscription to store'));
+				onReject();
 			} else {
-				console.info('Subscribed to store', instanceId);
+				nufs.info('Subscribed to store', instanceId);
 
 				storeCtx.setStoreMeta(initialMeta);
 				storeCtx.updateObfuscatedState(receivedState);
 
-				onConnect();
+				onSubscribed();
 
-				storeSocket.on('stateUpdate', (newObfuscatedState) => {
+				storeSocket.addEventListener('stateUpdate', (newObfuscatedState) => {
 					storeCtx.updateObfuscatedState(newObfuscatedState);
 				});
 			}
 		});
 	};
 	return {
-		subscribe: (instanceId: string) => {
-			// Logic: If already connected, subscribe. Otherwise, wait for 'connect' event.
-			if (storeSocket.connected) {
-				subscribeHandler(instanceId);
-			} else {
-				console.debug('Waiting for store socket to connect...');
-				storeSocket.once('connect', () => {
-					subscribeHandler(instanceId);
-				});
-			}
-		}
+		subscribe: subscribeHandler
 	};
 }

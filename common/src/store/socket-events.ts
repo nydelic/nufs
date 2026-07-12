@@ -11,37 +11,14 @@ import type {
 } from './stores';
 
 /**
- * Shared Socket.IO event contracts used by both server and client.
+ * Shared event contracts used by both server and client.
  *
- * This file defines two namespaces: `STORE_NAMESPACE` and `STORE_ROOM_NAMESPACE`.
  * Each exposes the client->server and server->client event signatures so the
  * frontend and backend can agree on message shapes with compile-time safety.
  */
 
-// BASE SERVER TYPES
 /**
- * Base event interfaces provided for optional extension. The engine uses
- * specific namespaced event shapes defined below; these base interfaces are
- * left empty but documented so tooling and other namespaces can extend them.
- */
-/** Events emitted from server to client (base placeholder). */
-export interface ServerToClientEvents {}
-/** Events emitted from client to server (base placeholder). */
-export interface ClientToServerEvents {}
-/** Events used between server nodes for simple health checks. */
-export interface InterServerEvents {
-	/** Heartbeat/ping used by inter-server messaging. */
-	ping: () => void;
-}
-/** Generic socket data bag (base placeholder). */
-export interface SocketData {}
-
-// STORE NAMESPACE
-/** Socket namespace for live store events. */
-export const STORE_NAMESPACE = '/store';
-
-/**
- * Server -> Client events for the `STORE_NAMESPACE`.
+ * Server -> Client events for the stores.
  *
  * @template TStoreId - Store type id used to resolve the obfuscated state shape.
  */
@@ -50,7 +27,7 @@ export type ServerToClientStoreEvents<
 	TStoreId extends StoreId<TStores>
 > = {
 	/**
-	 * The main live update stream. Emits an obfuscated state tailored to the
+	 * The main live update stream. Sends an obfuscated state tailored to the
 	 * receiving player.
 	 *
 	 * @param obfuscatedState - Per-player view of the state
@@ -59,7 +36,7 @@ export type ServerToClientStoreEvents<
 };
 
 /**
- * Client -> Server events for the `STORE_NAMESPACE`.
+ * Client -> Server events for the stores.
  *
  * @template TStoreId - Store type id.
  */
@@ -123,8 +100,3 @@ export type ClientToServerStoreEvents<
 		) => void
 	): void;
 };
-
-/** Inter-server events for the store namespace. */
-export interface StoreInterServerEvents {
-	ping: () => void;
-}

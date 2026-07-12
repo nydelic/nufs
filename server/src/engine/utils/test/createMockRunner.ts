@@ -150,7 +150,7 @@ export function createMockRunner<
 
 			const mockedMeta: Meta<TStores, TStoreId> = generateMeta(runnerCommand.meta);
 
-			console.log('\x1b[34m%s\x1b[0m', 'Running command:', runnerCommand.description);
+			nufs.info('Running command:', runnerCommand.description);
 
 			const commandHandlerMap = storeDefinitions[storeId].handlers;
 			const { stateEvent } = await assignCommandHandler(

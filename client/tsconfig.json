@@ -1,0 +1,38 @@
+{
+	"compilerOptions": {
+		"paths": {
+			"$client": [
+				"./src"
+			],
+			"$client/*": [
+				"./src/*"
+			]
+		},
+		"forceConsistentCasingInFileNames": true,
+		"resolveJsonModule": true,
+		"skipLibCheck": true,
+		"sourceMap": true,
+		"strict": true,
+		"lib": [
+			"ESNext",
+			"DOM"
+		],
+		"moduleResolution": "bundler",
+		"module": "es2022",
+		"esModuleInterop": true,
+		"verbatimModuleSyntax": true,
+		"target": "es2023",
+		"outDir": "./dist",
+		"isolatedDeclarations": true, // allows for tsdown ultra high performance!
+		"declaration": true,
+		"declarationMap": true,
+		"noImplicitAny": true,
+		"rootDir": "./src",
+		"types": [
+			"vitest/globals"
+		],
+	},
+	"include": [
+		"src"
+	]
+}

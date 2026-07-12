@@ -1,14 +1,14 @@
-import type { StoreServer, StoreServerSocket } from '../types/store';
 import { queueCommand } from '$server/engine/queue/queueCommand';
 import { isCommandValidationError } from '$server/engine/validate/createValidateCommand';
 import { isCommandError } from '$server/engine/command/commandError';
-import type { Stores, StoreId } from '@nufs/common';
+import type { Stores, StoreId, CommandId } from '@nufs/common';
 import { getState } from '$server/engine/utils/aggregators/getState';
 import type { StoreMemoryCache } from '$server/engine/queue/storeCache';
 import { getCommandQueueForStore, type CommandQueueMap } from '$server/store/commandQueueMap';
 import type { StoreDefinitions } from '$server/store/storeDefinitions';
 import type { ServerHooks } from '$server/engine/types/hooks';
-import type { StoreConfig } from '$server/createNufsSocketIoServer';
+import type { StoreConfig } from '$server/createNufsWsServer';
+import type { NufsStoreServerNamespace, NufsStoreServerSocket } from '../nufs-socket-server';
 
 /**
  * Socket handlers for store-specific client events.
@@ -18,13 +18,17 @@ import type { StoreConfig } from '$server/createNufsSocketIoServer';
  * - `subscribe`: verifies the user is a participant, joins the room and
  *   returns an obfuscated view of the current state
  */
-export function store<TStores extends Stores<TStores>, TStoreId extends StoreId<TStores>>(
+export function registerStoreSocketHandlers<
+	TStores extends Stores<TStores>,
+	TStoreId extends StoreId<TStores>,
+	TCommandId extends CommandId<TStores, TStoreId>
+>(
 	storeDefinitions: StoreDefinitions<TStores>,
 	storeMemoryCache: StoreMemoryCache<TStores>,
-	commandQueueMap: CommandQueueMap<TStores>,
+	commandQueueMap: CommandQueueMap<TStores, TStoreId, TCommandId>,
 	storeId: TStoreId,
-	storeIo: StoreServer<TStores, TStoreId>,
-	socket: StoreServerSocket<TStores, TStoreId>,
+	storeIo: NufsStoreServerNamespace<TStores, TStoreId>,
+	socket: NufsStoreServerSocket<TStores, TStoreId>,
 	config: StoreConfig,
 	hooks?: ServerHooks<TStores>
 ): void {
@@ -36,7 +40,7 @@ export function store<TStores extends Stores<TStores>, TStoreId extends StoreId<
 			}
 
 			const instanceId = prefixedInstanceId.replace(/^store\//, '');
-			const commandQueues = getCommandQueueForStore<TStores, TStoreId>(
+			const commandQueues = getCommandQueueForStore<TStores, TStoreId, TCommandId>(
 				commandQueueMap,
 				storeId
 			);
@@ -63,7 +67,7 @@ export function store<TStores extends Stores<TStores>, TStoreId extends StoreId<
 			} else if (isCommandError(error)) {
 				ack({ success: false, message: `CommandError: ${error.message}` });
 			} else {
-				console.error(error);
+				nufs.dbg.error(error);
 				ack({ success: false, message: 'unknown error' });
 			}
 		}
@@ -77,7 +81,7 @@ export function store<TStores extends Stores<TStores>, TStoreId extends StoreId<
 			const result = await storeDefinitions[storeId].storage.createNewInstance(user, payload);
 			ack(result);
 		} catch (error) {
-			console.error(error);
+			nufs.dbg.error(error);
 			return ack({ success: false, message: 'Creation failed (unknown error)' });
 		}
 	});
@@ -117,7 +121,7 @@ export function store<TStores extends Stores<TStores>, TStoreId extends StoreId<
 					impersonatedObfuscatedState
 				});
 			} catch (error) {
-				console.error(error);
+				nufs.dbg.error(error);
 				ack({
 					success: false,
 					message: 'Impersonation failed.'
@@ -126,16 +130,23 @@ export function store<TStores extends Stores<TStores>, TStoreId extends StoreId<
 		});
 	}
 	socket.on('subscribe', async (instanceId, ack) => {
-		console.debug(`Socket subscribing to store (${String(storeId)}): store/${instanceId}`);
+		nufs.dbg.info(`Socket subscribing to store (${String(storeId)}): store/${instanceId}`);
 		try {
 			if (!socket.data.user) {
 				throw new Error('Need to be logged in to view a store');
 			}
 			const user = socket.data.user;
 
-			const instance = await storeDefinitions[storeId].storage.retrieveInstanceById(instanceId, storeId);
+			const instance = await storeDefinitions[storeId].storage.retrieveInstanceById(
+				instanceId,
+				storeId
+			);
 
-			const meta = await storeDefinitions[storeId].aggregators.buildMeta(instanceId, user, instance);
+			const meta = await storeDefinitions[storeId].aggregators.buildMeta(
+				instanceId,
+				user,
+				instance
+			);
 			socket.data.meta = meta;
 
 			// Leave any existing store rooms to maintain a 1:1 socket-to-instance relationship
@@ -155,12 +166,12 @@ export function store<TStores extends Stores<TStores>, TStoreId extends StoreId<
 
 			ack(obfuscatedState);
 		} catch (error) {
-			console.error(error);
+			nufs.dbg.error(error);
 			ack(false);
 		}
 	});
 
 	socket.on('disconnect', () => {
-		console.debug(`Socket disconnected from store (${String(storeId)}): ${socket.id}`);
+		nufs.dbg.info(`Socket disconnected from store (${String(storeId)}): ${socket.id}`);
 	});
 }

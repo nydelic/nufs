@@ -32,12 +32,13 @@
 		}
 	},
 	"peerDependencies": {
+		"@nufs/client": "workspace:*",
 		"@nufs/common": "workspace:*",
-		"socket.io-client": "^4.8.3",
 		"svelte": "^5.0.0"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
+		"@nufs/client": "workspace:*",
 		"@nufs/common": "workspace:*",
 		"@sveltejs/adapter-auto": "^7.0.1",
 		"@sveltejs/kit": "^2.63.0",
@@ -53,7 +54,6 @@
 		"prettier": "^3.8.3",
 		"prettier-plugin-svelte": "^4.1.0",
 		"publint": "^0.3.21",
-		"socket.io-client": "^4.8.3",
 		"svelte": "^5.56.1",
 		"svelte-check": "^4.6.0",
 		"typescript": "^6.0.3",

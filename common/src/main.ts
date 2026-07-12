@@ -1,2 +1,2 @@
 export * from './store/stores';
-export * from './store/socket';
+export * from './store/socket-events';
