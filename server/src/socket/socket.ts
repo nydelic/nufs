@@ -132,7 +132,7 @@ export async function createNufsSocket<
 								__ackId: arg.__ackId,
 								args: ackArgs
 							};
-							debug(`Sending acknowledgment for event '${event}' with args:`, ackArgs);
+							debug(`Sending acknowledgment for event '${event}' with ${ackArgs.length} args`);
 							ws.send(JSON.stringify(ackMessage));
 						};
 					}

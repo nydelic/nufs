@@ -139,4 +139,33 @@ export function createNufsWsServer<TStores extends Stores<TStores>>(
 			ws.close(1008, 'Invalid namespace');
 		}
 	});
+
+	wss.on('listening', () => {
+		const addressInfo = wss.address();
+
+		let wsUrl = '';
+		if (addressInfo === null) {
+			console.error('WebSocket server address is null inside listening event');
+			return;
+		}
+
+		if (typeof addressInfo === 'string') {
+			// Listening on a Unix domain socket / named pipe
+			wsUrl = `ws+unix://${addressInfo}`;
+		}
+
+		if (typeof addressInfo === 'object' && addressInfo !== null) {
+			// Listening on a standard TCP/IP port
+			let host = addressInfo.address;
+
+			// Format IPv6 addresses properly for URLs
+			if (addressInfo.family === 'IPv6') {
+				host = `[${host}]`;
+			}
+
+			wsUrl = `ws://${host}:${addressInfo.port}`;
+		}
+
+		console.log(`🚀 WebSocket server is up and running at ${wsUrl}`);
+	});
 }
