@@ -74,7 +74,7 @@ export function createNufsNamespace<
 			>(messageControl.ws, namespace, request, socketOnConnect);
 			sockets.set(socket.id, socket);
 
-			debug(`Socket connected with ID: ${socket.id} and data:`, socket.data);
+			nufs.dbg.info(`Socket connected with ID: ${socket.id} and data:`, socket.data);
 
 			for (const socketConnectionHandler of socketConnectionHandlers) {
 				socketConnectionHandler(socket);

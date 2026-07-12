@@ -79,7 +79,7 @@ export function createNufsWsServer<TStores extends Stores<TStores>>(
 
 	const availableStores = typedObjectKeys(storesConfig.controlMap);
 	for (const storeId of availableStores) {
-		process.stdout.write(`Creating store namespaces for store: ${String(storeId)}\n`);
+		nufs.info(`Creating store namespaces for store: ${String(storeId)}`);
 		createStoreNamespaces(
 			storeNamespaces,
 			storesConfig.controlMap,
@@ -95,7 +95,7 @@ export function createNufsWsServer<TStores extends Stores<TStores>>(
 		const url = new URL(request.url || '', `http://${request.headers.host || 'localhost'}`);
 		// remove first character - a slash
 		const pathname = url.pathname.substring(1);
-		debug(`Incoming connection to store namespace: ${pathname}`);
+		nufs.dbg.info(`Incoming connection to store namespace: ${pathname}`);
 
 		const namespace = storeNamespaces[pathname as StoreId<TStores>];
 		if (namespace) {
@@ -108,7 +108,7 @@ export function createNufsWsServer<TStores extends Stores<TStores>>(
 				startProcessingMessages: (
 					handleWSMessage: (message: WebSocket.RawData, isBinary: boolean) => void
 				) => {
-					debug(
+					nufs.dbg.info(
 						`Starting to process ${bufferedMessages.length} buffered messages for namespace ${pathname}`
 					);
 					for (const { message, isBinary } of bufferedMessages) {
@@ -121,7 +121,7 @@ export function createNufsWsServer<TStores extends Stores<TStores>>(
 			// ws on 'message' should be called this early NOT asynchronously
 			function handleMessages(message: WebSocket.RawData, isBinary: boolean) {
 				if (!nsReadyToProcessMessages) {
-					debug(`Buffering message for namespace ${pathname}`);
+					nufs.dbg.info(`Buffering message for namespace ${pathname}`);
 					bufferedMessages.push({ message, isBinary });
 				} else {
 					nsReadyToProcessMessages(message, isBinary);
@@ -132,7 +132,7 @@ export function createNufsWsServer<TStores extends Stores<TStores>>(
 				.handleConnection(messageControl, request)
 				.then()
 				.catch((err) => {
-					console.error(`Error setting up connection for namespace ${pathname}:`, err);
+					nufs.dbg.error(`Error setting up connection for namespace ${pathname}:`, err);
 					ws.close(1011, 'Internal server error');
 				});
 		} else {
@@ -145,7 +145,7 @@ export function createNufsWsServer<TStores extends Stores<TStores>>(
 
 		let wsUrl = '';
 		if (addressInfo === null) {
-			console.error('WebSocket server address is null inside listening event');
+			nufs.error('WebSocket server address is null inside listening event');
 			return;
 		}
 
@@ -166,6 +166,6 @@ export function createNufsWsServer<TStores extends Stores<TStores>>(
 			wsUrl = `ws://${host}:${addressInfo.port}`;
 		}
 
-		console.log(`🚀 WebSocket server is up and running at ${wsUrl}`);
+		nufs.info(`🚀 WebSocket server is up and running at ${wsUrl}`);
 	});
 }

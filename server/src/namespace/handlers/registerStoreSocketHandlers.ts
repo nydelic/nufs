@@ -67,7 +67,7 @@ export function registerStoreSocketHandlers<
 			} else if (isCommandError(error)) {
 				ack({ success: false, message: `CommandError: ${error.message}` });
 			} else {
-				console.error(error);
+				nufs.dbg.error(error);
 				ack({ success: false, message: 'unknown error' });
 			}
 		}
@@ -81,7 +81,7 @@ export function registerStoreSocketHandlers<
 			const result = await storeDefinitions[storeId].storage.createNewInstance(user, payload);
 			ack(result);
 		} catch (error) {
-			console.error(error);
+			nufs.dbg.error(error);
 			return ack({ success: false, message: 'Creation failed (unknown error)' });
 		}
 	});
@@ -121,7 +121,7 @@ export function registerStoreSocketHandlers<
 					impersonatedObfuscatedState
 				});
 			} catch (error) {
-				console.error(error);
+				nufs.dbg.error(error);
 				ack({
 					success: false,
 					message: 'Impersonation failed.'
@@ -130,7 +130,7 @@ export function registerStoreSocketHandlers<
 		});
 	}
 	socket.on('subscribe', async (instanceId, ack) => {
-		debug(`Socket subscribing to store (${String(storeId)}): store/${instanceId}`);
+		nufs.dbg.info(`Socket subscribing to store (${String(storeId)}): store/${instanceId}`);
 		try {
 			if (!socket.data.user) {
 				throw new Error('Need to be logged in to view a store');
@@ -166,12 +166,12 @@ export function registerStoreSocketHandlers<
 
 			ack(obfuscatedState);
 		} catch (error) {
-			console.error(error);
+			nufs.dbg.error(error);
 			ack(false);
 		}
 	});
 
 	socket.on('disconnect', () => {
-		debug(`Socket disconnected from store (${String(storeId)}): ${socket.id}`);
+		nufs.dbg.info(`Socket disconnected from store (${String(storeId)}): ${socket.id}`);
 	});
 }

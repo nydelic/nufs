@@ -115,43 +115,51 @@ export async function createNufsSocket<
 
 	function handleMessage(dataMsg: WebSocket.RawData, isBinary: boolean) {
 		if (isBinary) {
-			debug('Binary messages are not supported');
+			nufs.dbg.warn('Binary messages are not supported');
 			return;
 		}
 		try {
 			const message = JSON.parse(dataMsg.toString());
-			debug(`Received message from socket ${socketId}:`, message);
 			if (message.event) {
 				const event = message.event;
 				const args = message.args || [];
 
+				let ackCount = 0;
 				const argsWithAck = args.map((arg: any) => {
 					if (isAckPayloadArgC2S(arg)) {
+						ackCount++;
 						return (...ackArgs: any[]) => {
 							const ackMessage = {
 								__ackId: arg.__ackId,
 								args: ackArgs
 							};
-							debug(`Sending acknowledgment for event '${event}' with ${ackArgs.length} args`);
+							nufs.dbg.info(
+								`Sending acknowledgment for event '${event}' with ${ackArgs.length} args`
+							);
 							ws.send(JSON.stringify(ackMessage));
 						};
 					}
 					return arg;
 				});
 
+				nufs.dbg.info(
+					`Received '${event}' from socket ${socketId} with ${argsWithAck.length} args containing ${ackCount} acknowledgment functions`
+				);
+
 				const eventHandlers = listeners.get(event);
-				debug(`Handling event '${event}' with args:`, argsWithAck);
 				if (eventHandlers) {
-					debug(`Invoking ${eventHandlers.length} handlers for event '${event}'`);
+					nufs.dbg.info(`Invoking ${eventHandlers.length} handlers for event '${event}'`);
 					for (const eventHandler of eventHandlers) {
 						eventHandler(...argsWithAck);
 					}
 				} else {
-					console.error(`No handlers registered for event '${event}'`);
+					nufs.error(`No handlers registered for event '${event}'`);
 				}
+			} else {
+				nufs.dbg.warn(`Received unknown message type from socket ${socketId}`);
 			}
 		} catch (e) {
-			console.error('Failed to parse incoming message', e);
+			nufs.dbg.error('Failed to parse incoming message', e);
 		}
 	}
 

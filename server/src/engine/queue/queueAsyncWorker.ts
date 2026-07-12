@@ -86,7 +86,7 @@ export async function queueAsyncWorker<
 			} else {
 				const result = hook.handler({ meta, state, command });
 				if (result instanceof Promise) {
-					result.catch((err) => console.error('Non-blocking BEFORE hook failed:', err));
+					result.catch((err) => nufs.error('Non-blocking BEFORE hook failed:', err));
 				}
 			}
 		}
@@ -123,7 +123,7 @@ export async function queueAsyncWorker<
 			} else {
 				const hookResult = hook.handler(hookArgs);
 				if (hookResult instanceof Promise) {
-					hookResult.catch((err) => console.error('Non-blocking AFTER hook failed:', err));
+					hookResult.catch((err) => nufs.error('Non-blocking AFTER hook failed:', err));
 				}
 			}
 		}
