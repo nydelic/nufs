@@ -1,3 +1,4 @@
+import { nufs } from './log';
 export interface NufsEventsMap {
 	[event: string]: (...args: any[]) => void;
 }
@@ -68,21 +69,18 @@ export function createNufsClient<C2SEvents extends NufsEventsMap, S2CEvents exte
 	};
 
 	const handleMessage = (messageEvent: MessageEvent) => {
-		console.debug('Received message from server:', messageEvent.data);
+		nufs.debug('Received message from server:', messageEvent.data);
 		try {
 			const payload = JSON.parse(messageEvent.data);
 			// ack cb handling
 			if (isAckPayloadS2C(payload)) {
-				console.debug(
-					`Received ack callback for ackId ${payload.__ackId} with args:`,
-					payload.args
-				);
+				nufs.debug(`Received ack callback for ackId ${payload.__ackId} with args:`, payload.args);
 				const ackFn = ackCallbacks.get(payload.__ackId);
 				if (ackFn) {
 					ackFn(...payload.args);
 					ackCallbacks.delete(payload.__ackId);
 				} else {
-					console.debug(`No ack callback found for ackId ${payload.__ackId}`);
+					nufs.warn(`No ack callback found for ackId ${payload.__ackId}`);
 				}
 			}
 			// normal S2C event handling
@@ -96,7 +94,7 @@ export function createNufsClient<C2SEvents extends NufsEventsMap, S2CEvents exte
 				}
 			}
 		} catch (err) {
-			console.error('Nufs failed to parse incoming message', err);
+			nufs.error('Nufs failed to parse incoming message', err);
 		}
 	};
 
@@ -167,10 +165,10 @@ export function createNufsClient<C2SEvents extends NufsEventsMap, S2CEvents exte
 					return arg;
 				});
 				const payload: NufsPayload = { event: event as string, args: argsWithAck };
-				console.debug(`Sending event '${event as string}' with args:`, argsWithAck);
+				nufs.debug(`Sending event '${event as string}' with args:`, argsWithAck);
 				ws.send(JSON.stringify(payload));
 			} else {
-				console.warn(`Nufs: Cannot send event '${event as string}'. WebSocket is not open.`);
+				nufs.warn(`Nufs: Cannot send event '${event as string}'. WebSocket is not open.`);
 			}
 		},
 

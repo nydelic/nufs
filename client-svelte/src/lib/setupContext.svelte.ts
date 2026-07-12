@@ -2,7 +2,8 @@ import type { Stores, StoreId, ObfuscatedState } from '@nufs/common';
 import {
 	createNufsStoreClient,
 	type BuildConnnectionQuery,
-	type NufsStoreClient
+	type NufsStoreClient,
+	nufs
 } from '@nufs/client';
 
 export class StoreContextContainer<
@@ -21,7 +22,7 @@ export class StoreContextContainer<
 
 	public setStoreMeta(storeMeta: TMeta) {
 		if (this.metaState) {
-			console.debug(`Overwriting store meta for store ${String(this.storeId)}`);
+			nufs.debug(`Overwriting store meta for store ${String(this.storeId)}`);
 		}
 		this.metaState = storeMeta;
 	}
@@ -72,38 +73,42 @@ export async function setupContext<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores>,
 	TMeta
->(
-	storeId: TStoreId,
-	initialMeta: TMeta,
-	storeCtx: StoreContextContainer<TStores, TStoreId, TMeta>,
-	serverOrigin: string,
-	buildConnectionQuery: BuildConnnectionQuery,
-	onError: (err?: Error) => void,
-	onSubscribed: () => void
-): Promise<{
+>({
+	storeCtx,
+	storeId,
+	initialMeta,
+	serverOrigin,
+	buildConnectionQuery,
+	onReject,
+	onSubscribed
+}: {
+	storeId: TStoreId;
+	initialMeta: TMeta;
+	storeCtx: StoreContextContainer<TStores, TStoreId, TMeta>;
+	serverOrigin: string;
+	buildConnectionQuery: BuildConnnectionQuery;
+	onReject: () => void;
+	onSubscribed: () => void;
+}): Promise<{
 	subscribe: (instanceId: string) => void;
 }> {
 	const connectedSocket = await createNufsStoreClient<TStores, TStoreId>(
 		serverOrigin,
 		storeId,
 		buildConnectionQuery,
-		onError
+		onReject
 	);
 	storeCtx.setSocket(connectedSocket);
 
 	const storeSocket = storeCtx.socket();
 
 	const subscribeHandler = (instanceId: string) => {
-		console.debug(`Subscribing to store ${String(storeId)} with instanceId ${instanceId}`);
+		nufs.debug(`Subscribing to store ${String(storeId)} with instanceId ${instanceId}`);
 		storeSocket.send('subscribe', instanceId, (receivedState) => {
-			// if (err) {
-			// 	onError(err);
-			// 	return;
-			// }
 			if (!receivedState) {
-				onError(new Error('Server rejected subscription to store'));
+				onReject();
 			} else {
-				console.info('Subscribed to store', instanceId);
+				nufs.info('Subscribed to store', instanceId);
 
 				storeCtx.setStoreMeta(initialMeta);
 				storeCtx.updateObfuscatedState(receivedState);

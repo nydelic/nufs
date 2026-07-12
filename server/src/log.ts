@@ -2,9 +2,16 @@ import { styleText } from 'node:util';
 
 const isDebugEnabled: boolean = process.env.NUFS_DEBUG === 'true';
 
-const formatLog = (level: string, color: Parameters<typeof styleText>[0], isDbg: boolean, args: any[]) => {
+const formatLog = (
+	level: string,
+	color: Parameters<typeof styleText>[0],
+	isDbg: boolean,
+	args: any[]
+) => {
 	const basePrefix = styleText(color, styleText('bold', `[NUFS ${level}]`));
-	const prefix = isDbg ? `${styleText('yellow', styleText('bold', '[D]'))} ${basePrefix}` : basePrefix;
+	const prefix = isDbg
+		? `${styleText('yellow', styleText('bold', '[D]'))} ${basePrefix}`
+		: basePrefix;
 	return [prefix, ...args];
 };
 

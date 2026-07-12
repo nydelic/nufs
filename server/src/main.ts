@@ -1,4 +1,4 @@
-import './debug';
+import './log';
 
 export type { CommandHandlerMap } from './engine/command/assignCommandHandler';
 export type { StoreInstance } from './engine/types/store';
