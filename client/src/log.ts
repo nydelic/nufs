@@ -16,7 +16,8 @@ export const nufs = {
 	info: (...args: any[]): void => {
 		console.info(...formatLog('INFO', '#3b82f6', args));
 	},
-	debug: (...args: any[]): void => {
+	debug(...args: any[]): void {
+		if (!this.debugEnabled) return;
 		console.debug(...formatLog('DEBUG', '#d946ef', args));
 	},
 	warn: (...args: any[]): void => {
