@@ -4,6 +4,15 @@ const formatLog = (level: string, color: string, args: any[]) => {
 };
 
 export const nufs = {
+	debugEnabled: false,
+	enableDebug(): void {
+		this.info('Debug logging enabled');
+		this.debugEnabled = true;
+	},
+	disableDebug(): void {
+		this.info('Debug logging disabled');
+		this.debugEnabled = false;
+	},
 	info: (...args: any[]): void => {
 		console.info(...formatLog('INFO', '#3b82f6', args));
 	},

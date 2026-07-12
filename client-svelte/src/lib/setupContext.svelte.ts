@@ -6,6 +6,10 @@ import {
 	nufs
 } from '@nufs/client';
 
+if (import.meta.env.DEV) {
+	nufs.enableDebug();
+}
+
 export class StoreContextContainer<
 	TStores extends Stores<TStores>,
 	TStoreId extends StoreId<TStores>,
