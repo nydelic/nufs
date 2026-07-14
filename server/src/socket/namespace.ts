@@ -67,20 +67,24 @@ export function createNufsNamespace<
 			messageControl: NufsWsMessageControl,
 			request: IncomingMessage
 		): Promise<void> {
-			const { socket, handleMessage } = await createNufsSocket<
-				TClientToServerEvents,
-				TServerToClientEvents,
-				TSocketData
-			>(messageControl.ws, namespace, request, socketOnConnect);
-			sockets.set(socket.id, socket);
+			try {
+				const { socket, handleMessage } = await createNufsSocket<
+					TClientToServerEvents,
+					TServerToClientEvents,
+					TSocketData
+				>(messageControl.ws, namespace, request, socketOnConnect);
+				sockets.set(socket.id, socket);
 
-			nufs.dbg.info(`Socket connected with ID: ${socket.id} and data:`, socket.data);
+				nufs.dbg.info(`Socket connected with ID: ${socket.id} and data:`, socket.data);
 
-			for (const socketConnectionHandler of socketConnectionHandlers) {
-				socketConnectionHandler(socket);
+				for (const socketConnectionHandler of socketConnectionHandlers) {
+					socketConnectionHandler(socket);
+				}
+
+				messageControl.startProcessingMessages(handleMessage);
+			} catch (error) {
+				nufs.dbg.error('Error handling socket connection:', error);
 			}
-
-			messageControl.startProcessingMessages(handleMessage);
 		}
 	};
 
