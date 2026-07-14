@@ -150,6 +150,8 @@ export function setupContext<
 			storeCtx.setSocket(connectedSocket);
 			onClientReady(connectedSocket, subscribeHandler);
 		},
-		onReject
+		(err) => {
+			nufs.error('Error creating NufsStoreClient:', err);
+		}
 	);
 }

@@ -43,7 +43,7 @@ export async function createNufsStoreClient<
 ): Promise<void> {
 	const serverPath = `/${String(storeId)}`;
 
-	await createNufsClient<
+	createNufsClient<
 		ClientToServerStoreEvents<TStores, TStoreId>,
 		ServerToClientStoreEvents<TStores, TStoreId>
 	>(serverOrigin, serverPath, retryCount, buildConnectionQuery, onSocketReady, onError);
