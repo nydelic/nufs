@@ -1,189 +1,71 @@
 import { nufs } from './log';
-export interface NufsEventsMap {
-	[event: string]: (...args: any[]) => void;
-}
+import { createNufsSocketClient, type NufsEventsMap, type NufsSocketClient } from './socket-client';
 
-interface NufsPayload {
-	event: string;
-	args: any[];
-}
-
-export type NufsClient<C2SEvents extends NufsEventsMap, S2CEvents extends NufsEventsMap> = {
-	// Native lifecycle binders
-	onOpen: (listener: () => void) => void;
-	offOpen: (listener: () => void) => void;
-	onClose: (listener: (code: number, reason: string) => void) => void;
-	offClose: (listener: (code: number, reason: string) => void) => void;
-	onError: (listener: (error: Event) => void) => void;
-	offError: (listener: (error: Event) => void) => void;
-
-	// Custom event binders
-	addEventListener: <Ev extends keyof S2CEvents>(event: Ev, listener: S2CEvents[Ev]) => void;
-	removeEventListener: <Ev extends keyof S2CEvents>(event: Ev, listener: S2CEvents[Ev]) => void;
-
-	// Custom event emitter
-	send: <Ev extends keyof C2SEvents>(event: Ev, ...args: Parameters<C2SEvents[Ev]>) => void;
-
-	// Full teardown
-	destroy: () => void;
-};
-
-type AckPayloadS2C = {
-	__ackId: string;
-	args: any[];
-};
-function isAckPayloadS2C(payload: any): payload is AckPayloadS2C {
-	return payload && typeof payload.__ackId === 'string' && Array.isArray(payload.args);
-}
-
-const generateSimpleUID = () => Math.random().toString(36).slice(2, 10);
+export type BuildConnnectionQuery = () => Record<string, string> | Promise<Record<string, string>>;
 
 export function createNufsClient<C2SEvents extends NufsEventsMap, S2CEvents extends NufsEventsMap>(
-	ws: WebSocket
-): NufsClient<C2SEvents, S2CEvents> {
-	// Custom domain events
-	const customListeners = new Map<keyof S2CEvents, Set<Function>>();
-	const ackCallbacks = new Map<string | number, Function>();
+	/** The origin of the server to connect to. Example: "http://localhost:3000" */
+	serverOrigin: string,
+	/** The path on the server to connect to. Example: "/ws" */
+	serverPath: string,
+	/** The number of times to retry the connection. */
+	retryCount: number,
+	/**
+	 * Function to build the query parameters for the connection URL. Can be synchronous or asynchronous.
+	 * Gets called every time a new connection is made
+	 */
+	buildConnectionQuery: BuildConnnectionQuery,
+	/**
+	 * Callback function that gets called when the socket is created.
+	 * Gets called every time a new connection is made
+	 */
+	onClientCreated: (client: NufsSocketClient<C2SEvents, S2CEvents>) => void,
+	/**
+	 * Callback function that gets called when an error occurs.
+	 */
+	onError?: (err?: Error) => void
+): void {
+	async function connect(retriesLeft: number): Promise<void> {
+		const wsUrl = new URL(serverPath, serverOrigin);
+		nufs.info(`Creating NufsClient to connect to ${wsUrl.toString()}`);
 
-	// Native lifecycle events (Now supporting multiple listeners)
-	const openListeners = new Set<() => void>();
-	const closeListeners = new Set<(code: number, reason: string) => void>();
-	const errorListeners = new Set<(error: Event) => void>();
-
-	// ==========================================
-	// INTERNAL HANDLERS (Stable References)
-	// ==========================================
-	// We need stable function references so we can pass them to
-	// ws.removeEventListener later if we want to destroy the client entirely.
-
-	const handleOpen = () => {
-		openListeners.forEach((fn) => fn());
-	};
-
-	const handleClose = (e: CloseEvent) => {
-		closeListeners.forEach((fn) => fn(e.code, e.reason));
-	};
-
-	const handleError = (e: Event) => {
-		errorListeners.forEach((fn) => fn(e));
-	};
-
-	const handleMessage = (messageEvent: MessageEvent) => {
-		nufs.debug('Received message from server:', messageEvent.data);
 		try {
-			const payload = JSON.parse(messageEvent.data);
-			// ack cb handling
-			if (isAckPayloadS2C(payload)) {
-				nufs.debug(`Received ack callback for ackId ${payload.__ackId} with args:`, payload.args);
-				const ackFn = ackCallbacks.get(payload.__ackId);
-				if (ackFn) {
-					ackFn(...payload.args);
-					ackCallbacks.delete(payload.__ackId);
-				} else {
-					nufs.warn(`No ack callback found for ackId ${payload.__ackId}`);
-				}
-			}
-			// normal S2C event handling
-			else {
-				const eventName = payload.event as keyof S2CEvents;
-
-				const listeners = customListeners.get(eventName);
-				if (listeners) {
-					// Execute all subscribed listeners for this event
-					listeners.forEach((fn) => fn(...payload.args));
-				}
-			}
-		} catch (err) {
-			nufs.error('Nufs failed to parse incoming message', err);
+			const connectionQuery = await buildConnectionQuery();
+			const queryParams = new URLSearchParams(connectionQuery);
+			wsUrl.search = queryParams.toString();
+		} catch (error) {
+			nufs.error('Error building connection query:', error);
+			onError?.(
+				error instanceof Error ? error : new Error('unknown error building connection query')
+			);
 		}
-	};
 
-	// ==========================================
-	// NATIVE WEBSOCKET WIRE-UP (Event Listeners)
-	// ==========================================
-	ws.addEventListener('open', handleOpen);
-	ws.addEventListener('close', handleClose);
-	ws.addEventListener('error', handleError);
-	ws.addEventListener('message', handleMessage);
+		const client = createNufsSocketClient<C2SEvents, S2CEvents>(new WebSocket(wsUrl.toString()));
 
-	// ==========================================
-	// PUBLIC API
-	// ==========================================
-	return {
-		// Native lifecycle binders
-		onOpen: (listener: () => void): void => {
-			openListeners.add(listener);
-		},
-		offOpen: (listener: () => void): void => {
-			openListeners.delete(listener);
-		},
-
-		onClose: (listener: (code: number, reason: string) => void): void => {
-			closeListeners.add(listener);
-		},
-		offClose: (listener: (code: number, reason: string) => void): void => {
-			closeListeners.delete(listener);
-		},
-
-		onError: (listener: (error: Event) => void): void => {
-			errorListeners.add(listener);
-		},
-		offError: (listener: (error: Event) => void): void => {
-			errorListeners.delete(listener);
-		},
-
-		// Custom event binders
-		addEventListener: <Ev extends keyof S2CEvents>(event: Ev, listener: S2CEvents[Ev]): void => {
-			if (!customListeners.has(event)) {
-				customListeners.set(event, new Set());
-			}
-			customListeners.get(event)!.add(listener);
-		},
-
-		// Custom event unbinders
-		removeEventListener: <Ev extends keyof S2CEvents>(event: Ev, listener: S2CEvents[Ev]): void => {
-			const listeners = customListeners.get(event);
-			if (listeners) {
-				listeners.delete(listener);
-				if (listeners.size === 0) {
-					customListeners.delete(event);
-				}
-			}
-		},
-
-		// Custom event emitter
-		send: <Ev extends keyof C2SEvents>(event: Ev, ...args: Parameters<C2SEvents[Ev]>): void => {
-			if (ws.readyState === WebSocket.OPEN) {
-				const argsWithAck = args.map((arg) => {
-					if (typeof arg === 'function') {
-						const ackId = generateSimpleUID();
-						ackCallbacks.set(ackId, arg);
-						return {
-							__ackId: ackId
-						};
-					}
-					return arg;
-				});
-				const payload: NufsPayload = { event: event as string, args: argsWithAck };
-				nufs.debug(`Sending event '${event as string}' with args:`, argsWithAck);
-				ws.send(JSON.stringify(payload));
+		client.onClose((code, reason) => {
+			nufs.debug(`Disconnected from websocket. Code: ${code}, Reason: ${reason}`);
+			if (retriesLeft > 0) {
+				nufs.info(`Retrying connection... (${retriesLeft} retries left)`);
+				connect(retriesLeft - 1);
 			} else {
-				nufs.warn(`Nufs: Cannot send event '${event as string}'. WebSocket is not open.`);
+				nufs.error('No more retries left. Connection failed.');
+				onError?.(new Error('No more retries left. Connection failed.'));
 			}
-		},
+		});
 
-		// Full teardown: cleans up raw WebSocket listeners to prevent memory leaks
-		destroy: (): void => {
-			ws.removeEventListener('open', handleOpen);
-			ws.removeEventListener('close', handleClose);
-			ws.removeEventListener('error', handleError);
-			ws.removeEventListener('message', handleMessage);
-			ws.close();
+		client.onError((error) => {
+			nufs.error('Error in websocket connection:', error);
+			onError?.(
+				error instanceof Error ? error : new Error('unknown error in websocket connection')
+			);
+		});
 
-			customListeners.clear();
-			openListeners.clear();
-			closeListeners.clear();
-			errorListeners.clear();
-		}
-	};
+		client.onOpen(() => {
+			nufs.info(`Connection opened to websocket at ${wsUrl.toString()}`);
+		});
+
+		onClientCreated(client);
+	}
+
+	connect(retryCount);
 }

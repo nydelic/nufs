@@ -1,0 +1,171 @@
+import { nufs } from './log';
+export interface NufsEventsMap {
+	[event: string]: (...args: any[]) => void;
+}
+
+interface NufsPayload {
+	event: string;
+	args: any[];
+}
+
+export type NufsSocketClient<C2SEvents extends NufsEventsMap, S2CEvents extends NufsEventsMap> = {
+	// Native lifecycle binders
+	onOpen: (listener: () => void) => void;
+	offOpen: (listener: () => void) => void;
+	onClose: (listener: (code: number, reason: string) => void) => void;
+	offClose: (listener: (code: number, reason: string) => void) => void;
+	onError: (listener: (error: Event) => void) => void;
+	offError: (listener: (error: Event) => void) => void;
+
+	// Custom event binders
+	addEventListener: <Ev extends keyof S2CEvents>(event: Ev, listener: S2CEvents[Ev]) => void;
+	removeEventListener: <Ev extends keyof S2CEvents>(event: Ev, listener: S2CEvents[Ev]) => void;
+
+	// Custom event emitter
+	send: <Ev extends keyof C2SEvents>(event: Ev, ...args: Parameters<C2SEvents[Ev]>) => void;
+};
+
+type AckPayloadS2C = {
+	__ackId: string;
+	args: any[];
+};
+function isAckPayloadS2C(payload: any): payload is AckPayloadS2C {
+	return payload && typeof payload.__ackId === 'string' && Array.isArray(payload.args);
+}
+
+const generateSimpleUID = () => Math.random().toString(36).slice(2, 10);
+
+export function createNufsSocketClient<
+	C2SEvents extends NufsEventsMap,
+	S2CEvents extends NufsEventsMap
+>(ws: WebSocket): NufsSocketClient<C2SEvents, S2CEvents> {
+	// Custom domain events
+	const customListeners = new Map<keyof S2CEvents, Set<Function>>();
+	const ackCallbacks = new Map<string | number, Function>();
+
+	// Native lifecycle events (Now supporting multiple listeners)
+	const openListeners = new Set<() => void>();
+	const closeListeners = new Set<(code: number, reason: string) => void>();
+	const errorListeners = new Set<(error: Event) => void>();
+
+	// ==========================================
+	// INTERNAL HANDLERS (Stable References)
+	// ==========================================
+
+	const handleOpen = () => {
+		openListeners.forEach((fn) => fn());
+	};
+
+	const handleClose = (e: CloseEvent) => {
+		closeListeners.forEach((fn) => fn(e.code, e.reason));
+	};
+
+	const handleError = (e: Event) => {
+		errorListeners.forEach((fn) => fn(e));
+	};
+
+	const handleMessage = (messageEvent: MessageEvent) => {
+		nufs.debug('Received message from server:', messageEvent.data);
+		try {
+			const payload = JSON.parse(messageEvent.data);
+			// ack cb handling
+			if (isAckPayloadS2C(payload)) {
+				nufs.debug(`Received ack callback for ackId ${payload.__ackId} with args:`, payload.args);
+				const ackFn = ackCallbacks.get(payload.__ackId);
+				if (ackFn) {
+					ackFn(...payload.args);
+					ackCallbacks.delete(payload.__ackId);
+				} else {
+					nufs.warn(`No ack callback found for ackId ${payload.__ackId}`);
+				}
+			}
+			// normal S2C event handling
+			else {
+				const eventName = payload.event as keyof S2CEvents;
+
+				const listeners = customListeners.get(eventName);
+				if (listeners) {
+					// Execute all subscribed listeners for this event
+					listeners.forEach((fn) => fn(...payload.args));
+				}
+			}
+		} catch (err) {
+			nufs.error('Nufs failed to parse incoming message', err);
+		}
+	};
+
+	// ==========================================
+	// NATIVE WEBSOCKET WIRE-UP (Event Listeners)
+	// ==========================================
+	ws.addEventListener('open', handleOpen);
+	ws.addEventListener('close', handleClose);
+	ws.addEventListener('error', handleError);
+	ws.addEventListener('message', handleMessage);
+
+	// ==========================================
+	// PUBLIC API
+	// ==========================================
+	return {
+		// Native lifecycle binders
+		onOpen: (listener: () => void): void => {
+			openListeners.add(listener);
+		},
+		offOpen: (listener: () => void): void => {
+			openListeners.delete(listener);
+		},
+
+		onClose: (listener: (code: number, reason: string) => void): void => {
+			closeListeners.add(listener);
+		},
+		offClose: (listener: (code: number, reason: string) => void): void => {
+			closeListeners.delete(listener);
+		},
+
+		onError: (listener: (error: Event) => void): void => {
+			errorListeners.add(listener);
+		},
+		offError: (listener: (error: Event) => void): void => {
+			errorListeners.delete(listener);
+		},
+
+		// Custom event binders
+		addEventListener: <Ev extends keyof S2CEvents>(event: Ev, listener: S2CEvents[Ev]): void => {
+			if (!customListeners.has(event)) {
+				customListeners.set(event, new Set());
+			}
+			customListeners.get(event)!.add(listener);
+		},
+
+		// Custom event unbinders
+		removeEventListener: <Ev extends keyof S2CEvents>(event: Ev, listener: S2CEvents[Ev]): void => {
+			const listeners = customListeners.get(event);
+			if (listeners) {
+				listeners.delete(listener);
+				if (listeners.size === 0) {
+					customListeners.delete(event);
+				}
+			}
+		},
+
+		// Custom event emitter
+		send: <Ev extends keyof C2SEvents>(event: Ev, ...args: Parameters<C2SEvents[Ev]>): void => {
+			if (ws.readyState === WebSocket.OPEN) {
+				const argsWithAck = args.map((arg) => {
+					if (typeof arg === 'function') {
+						const ackId = generateSimpleUID();
+						ackCallbacks.set(ackId, arg);
+						return {
+							__ackId: ackId
+						};
+					}
+					return arg;
+				});
+				const payload: NufsPayload = { event: event as string, args: argsWithAck };
+				nufs.debug(`Sending event '${event as string}' with args:`, argsWithAck);
+				ws.send(JSON.stringify(payload));
+			} else {
+				nufs.warn(`Nufs: Cannot send event '${event as string}'. WebSocket is not open.`);
+			}
+		}
+	};
+}
