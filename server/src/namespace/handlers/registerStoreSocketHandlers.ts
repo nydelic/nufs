@@ -3,7 +3,6 @@ import { isCommandValidationError } from '$server/engine/validate/createValidate
 import { isCommandError } from '$server/engine/command/commandError';
 import type { Stores, StoreId, CommandId } from '@nufs/common';
 import { getState } from '$server/engine/utils/aggregators/getState';
-import type { StoreMemoryCache } from '$server/engine/queue/storeCache';
 import { getCommandQueueForStore, type CommandQueueMap } from '$server/store/commandQueueMap';
 import type { StoreDefinitions } from '$server/store/storeDefinitions';
 import type { ServerHooks } from '$server/engine/types/hooks';
@@ -24,7 +23,6 @@ export function registerStoreSocketHandlers<
 	TCommandId extends CommandId<TStores, TStoreId>
 >(
 	storeDefinitions: StoreDefinitions<TStores>,
-	storeMemoryCache: StoreMemoryCache<TStores>,
 	commandQueueMap: CommandQueueMap<TStores, TStoreId, TCommandId>,
 	storeId: TStoreId,
 	storeIo: NufsStoreServerNamespace<TStores, TStoreId>,
@@ -46,7 +44,6 @@ export function registerStoreSocketHandlers<
 			);
 			const { instance: updatedInstance, result } = await queueCommand(
 				storeDefinitions,
-				storeMemoryCache,
 				instanceId,
 				storeId,
 				commandQueues,

@@ -1,4 +1,3 @@
-import { cacheStoreInstance, getActiveStoreInstance, type StoreMemoryCache } from './storeCache';
 import { assignCommandHandler } from '../command/assignCommandHandler';
 import type { Stores, StoreId, Command, CommandId, CommandResult, CommandData } from '@nufs/common';
 import type { StoreInstance } from '../types/store';
@@ -18,7 +17,6 @@ export type QueueWorkerTask<
 	TCommandId extends CommandId<TStores, TStoreId>
 > = {
 	storeDefinitions: StoreDefinitions<TStores>;
-	storeMemoryCache: StoreMemoryCache<TStores>;
 	instanceId: string;
 	storeId: TStoreId;
 	command: Command<TStores, TStoreId, TCommandId>;
@@ -38,10 +36,7 @@ export type QueueWorkerTask<
  * - prepare queue metadata
  * - dispatch the command to the appropriate handler
  * - broadcast obfuscated state updates to connected clients
- * - persist and cache the resulting store instance
- *
- * NOTE: Some optimizations are left as TODOs (e.g. caching repeated
- * getState calculations) — see inline TODO comments.
+ * - persist the resulting store instance
  */
 export async function queueAsyncWorker<
 	TStores extends Stores<TStores>,
@@ -49,7 +44,6 @@ export async function queueAsyncWorker<
 	TCommandId extends CommandId<TStores, TStoreId>
 >({
 	storeDefinitions,
-	storeMemoryCache,
 	storeId,
 	instanceId,
 	socket,
@@ -60,11 +54,9 @@ export async function queueAsyncWorker<
 	instance: StoreInstance<TStores, TStoreId>;
 	result: CommandResult<TStores, TStoreId, TCommandId>;
 }> {
-	const instance = await getActiveStoreInstance<TStores, TStoreId>(
-		storeDefinitions,
-		storeMemoryCache,
-		storeId,
-		instanceId
+	const instance = await storeDefinitions[storeId].storage.retrieveInstanceById(
+		instanceId,
+		storeId
 	);
 	const state = getState(instance);
 
@@ -157,8 +149,6 @@ export async function queueAsyncWorker<
 		newInstance,
 		latestState
 	);
-	// update store in cache
-	cacheStoreInstance(storeMemoryCache, storeId, instanceId, newInstance);
 
 	return { instance: newInstance, result };
 }

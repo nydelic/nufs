@@ -2,7 +2,6 @@ import fastq from 'fastq';
 import { type QueueWorkerTask, queueAsyncWorker } from './queueAsyncWorker';
 import type { Stores, StoreId, Command, CommandId, CommandResult } from '@nufs/common';
 import type { StoreInstance } from '../types/store';
-import type { StoreMemoryCache } from './storeCache';
 import type { StoreDefinitions } from '$server/store/storeDefinitions';
 import type { ServerHooks } from '$server/engine/types/hooks';
 import type {
@@ -29,7 +28,6 @@ export async function queueCommand<
 	TCommandId extends CommandId<TStores, TStoreId>
 >(
 	storeDefinitions: StoreDefinitions<TStores>,
-	storeMemoryCache: StoreMemoryCache<TStores>,
 	instanceId: string,
 	storeId: TStoreId,
 	commandQueues: Map<
@@ -59,7 +57,6 @@ export async function queueCommand<
 
 	const res = await commandQueue.push({
 		storeDefinitions,
-		storeMemoryCache,
 		instanceId,
 		storeId,
 		command,

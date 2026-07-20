@@ -1,6 +1,5 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import type { Stores, StoreId } from '@nufs/common';
-import type { StoreMemoryCache } from './engine/queue/storeCache';
 import type { CommandQueueMap } from './store/commandQueueMap';
 import type { StoreDefinitions } from './store/storeDefinitions';
 import { registerStoreSocketHandlers } from './namespace/handlers/registerStoreSocketHandlers';
@@ -32,7 +31,6 @@ type StoreNamespaceRecords<TStores extends Stores<TStores>> = {
 function createStoreNamespaces<TStores extends Stores<TStores>, TStoreId extends StoreId<TStores>>(
 	storeNamespaces: StoreNamespaceRecords<TStores>,
 	storeDefinitions: StoreDefinitions<TStores>,
-	storeMemoryCache: StoreMemoryCache<TStores>,
 	commandQueueMap: CommandQueueMap<TStores>,
 	storeId: TStoreId,
 	storeConfig: StoreConfig,
@@ -58,7 +56,6 @@ function createStoreNamespaces<TStores extends Stores<TStores>, TStoreId extends
 	storeIo.onconnect(async (socket) => {
 		registerStoreSocketHandlers(
 			storeDefinitions,
-			storeMemoryCache,
 			commandQueueMap,
 			storeId,
 			storeIo,
@@ -75,7 +72,6 @@ export function createNufsWsServer<TStores extends Stores<TStores>>(
 ): void {
 	const storeNamespaces: StoreNamespaceRecords<TStores> = {};
 	const commandQueueMap: CommandQueueMap<TStores> = {};
-	const storeMemoryCache: StoreMemoryCache<TStores> = {};
 
 	const availableStores = typedObjectKeys(storesConfig.controlMap);
 	for (const storeId of availableStores) {
@@ -83,7 +79,6 @@ export function createNufsWsServer<TStores extends Stores<TStores>>(
 		createStoreNamespaces(
 			storeNamespaces,
 			storesConfig.controlMap,
-			storeMemoryCache,
 			commandQueueMap,
 			storeId,
 			storesConfig.config[storeId],
