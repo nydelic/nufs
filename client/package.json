@@ -5,7 +5,8 @@
 	"author": "Josias Ribi <contact@josias.me> (https://josias.me/)",
 	"license": "UNLICENSED",
 	"scripts": {
-		"test": "vitest",
+		"test": "vitest run",
+		"test:watch": "vitest",
 		"build": "tsdown",
 		"prepack": "pnpm build",
 		"dev": "tsdown --watch",
@@ -13,7 +14,7 @@
 	},
 	"devDependencies": {
 		"@nufs/common": "workspace:*",
-		"tsdown": "^0.22.3",
+		"tsdown": "^0.23.1",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	},

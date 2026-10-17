@@ -20,6 +20,7 @@ This package provides a Svelte 5 (`$state`) reactive wrapper around the `socket.
 ## Data Flow: Client to Server
 
 When a user interacts with the UI (e.g., clicks a button):
+
 1. The UI component calls a function that accesses the `StoreContextContainer`.
 2. It retrieves the socket via `ctx.socket()`.
 3. It emits a `command` event to the server, passing the command data.
@@ -32,7 +33,7 @@ When a user interacts with the UI (e.g., clicks a button):
 
 ## Svelte 5 Runes
 
-We strictly use Svelte 5's `$state` rune for reactive properties inside `StoreContextContainer`. 
+We strictly use Svelte 5's `$state` rune for reactive properties inside `StoreContextContainer`.
 **Do NOT use legacy Svelte 4 stores** (`writable`, `readable`, `derived`) when making modifications to this package.
 
 ```typescript
