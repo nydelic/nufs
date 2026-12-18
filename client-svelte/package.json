@@ -1,9 +1,22 @@
 {
 	"name": "@nufs/client-svelte",
+	"description": "Svelte 5 runes reactive client adapter for the Nufs real-time state engine.",
 	"type": "module",
 	"version": "0.0.1",
 	"author": "Josias Ribi <contact@josias.me> (https://josias.me/)",
-	"license": "UNLICENSED",
+	"license": "MIT",
+	"homepage": "https://github.com/nydelic/nufs#readme",
+	"bugs": {
+		"url": "https://github.com/nydelic/nufs/issues"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/nydelic/nufs.git",
+		"directory": "client-svelte"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build && npm run prepack",
@@ -32,8 +45,8 @@
 		}
 	},
 	"peerDependencies": {
-		"@nufs/client": "workspace:*",
-		"@nufs/common": "workspace:*",
+		"@nufs/client": "workspace:^",
+		"@nufs/common": "workspace:^",
 		"svelte": "^5.0.0"
 	},
 	"devDependencies": {
@@ -63,7 +76,13 @@
 		"vitest-browser-svelte": "^3.1.0"
 	},
 	"keywords": [
-		"svelte"
+		"nufs",
+		"svelte",
+		"svelte-5",
+		"state-management",
+		"realtime",
+		"websocket",
+		"typescript"
 	],
 	"imports": {
 		"#lib": "./src/lib/index.js",

@@ -1,9 +1,32 @@
 {
 	"name": "@nufs/server",
+	"description": "Node.js real-time multi-user state engine for Nufs built on ws, Immer patches, and fastq.",
 	"type": "module",
 	"version": "0.0.1",
 	"author": "Josias Ribi <contact@josias.me> (https://josias.me/)",
-	"license": "UNLICENSED",
+	"license": "MIT",
+	"homepage": "https://github.com/nydelic/nufs#readme",
+	"bugs": {
+		"url": "https://github.com/nydelic/nufs/issues"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/nydelic/nufs.git",
+		"directory": "server"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"keywords": [
+		"nufs",
+		"state-management",
+		"realtime",
+		"websocket",
+		"ws",
+		"immer",
+		"event-sourcing",
+		"typescript"
+	],
 	"scripts": {
 		"prepack": "pnpm build",
 		"dev": "tsdown --watch",
@@ -36,6 +59,6 @@
 		"./package.json": "./package.json"
 	},
 	"peerDependencies": {
-		"@nufs/common": "workspace:*"
+		"@nufs/common": "workspace:^"
 	}
 }
