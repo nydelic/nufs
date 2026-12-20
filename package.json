@@ -1,10 +1,19 @@
 {
 	"name": "@nufs/root",
+	"version": "0.0.1",
 	"author": "Josias Ribi <contact@josias.me> (https://josias.me/)",
-	"description": "Neat User Flow State (NUFS) is a library for managing user flow state.",
+	"description": "Neat User Flow State (NUFS) — a domain-agnostic, end-to-end type-safe real-time multi-user state engine.",
 	"type": "module",
-	"license": "UNLICENSED",
+	"license": "MIT",
 	"private": true,
+	"homepage": "https://github.com/nydelic/nufs#readme",
+	"bugs": {
+		"url": "https://github.com/nydelic/nufs/issues"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/nydelic/nufs.git"
+	},
 	"main": "index.js",
 	"scripts": {
 		"build": "pnpm --filter \"*\" build",
@@ -13,5 +22,9 @@
 		"test": "pnpm --filter \"*\" test"
 	},
 	"keywords": [],
+	"engines": {
+		"node": ">=24.0.0",
+		"pnpm": ">=11.9.0"
+	},
 	"packageManager": "pnpm@11.9.0"
 }

@@ -1,9 +1,30 @@
 {
 	"name": "@nufs/common",
+	"description": "Shared TypeScript store schemas and WebSocket event contracts for the Nufs state engine.",
 	"type": "module",
 	"version": "0.0.1",
 	"author": "Josias Ribi <contact@josias.me> (https://josias.me/)",
-	"license": "UNLICENSED",
+	"license": "MIT",
+	"homepage": "https://github.com/nydelic/nufs#readme",
+	"bugs": {
+		"url": "https://github.com/nydelic/nufs/issues"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/nydelic/nufs.git",
+		"directory": "common"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"keywords": [
+		"nufs",
+		"state-management",
+		"realtime",
+		"websocket",
+		"event-sourcing",
+		"typescript"
+	],
 	"scripts": {
 		"test": "vitest run",
 		"test:watch": "vitest",
