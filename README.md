@@ -1,14 +1,22 @@
 <div align="center">
-  <h1>Nufs</h1>
+  <p align="center">
+    <a href="https://nydelic.github.io/nufs/">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logo-dark.svg" />
+        <source media="(prefers-color-scheme: light)" srcset="./docs/assets/logo-light.svg" />
+        <img src="./docs/assets/logo-light.svg" alt="nufs" width="216" />
+      </picture>
+    </a>
+  </p>
   <p><strong>End-to-end type-safe, event-sourced real-time state for multi-user TypeScript apps.</strong></p>
   <p>Neat User Flow State (NUFS) is a domain-agnostic WebSocket state engine with Immer patch event sourcing, sequential per-instance command queues, per-user state obfuscation, and a Svelte 5 runes adapter.</p>
 
   <p>
     <a href="https://github.com/nydelic/nufs/releases/latest">
-      <img src="https://img.shields.io/github/v/release/nydelic/nufs?style=flat-square&color=9333ea" alt="Latest Release" />
+      <img src="https://img.shields.io/github/v/release/nydelic/nufs?style=flat-square&color=d9381e" alt="Latest Release" />
     </a>
     <a href="https://www.npmjs.com/package/@nufs/server">
-      <img src="https://img.shields.io/npm/v/@nufs/server?style=flat-square&color=2563eb&label=npm" alt="npm version" />
+      <img src="https://img.shields.io/npm/v/@nufs/server?style=flat-square&color=141413&label=npm" alt="npm version" />
     </a>
     <a href="https://github.com/nydelic/nufs/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/nydelic/nufs/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" />
@@ -19,6 +27,8 @@
   </p>
 
   <p>
+    <a href="https://nydelic.github.io/nufs/">Homepage</a>
+    ·
     <a href="#features">Features</a>
     ·
     <a href="#packages">Packages</a>

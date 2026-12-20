@@ -6,7 +6,7 @@
 	"type": "module",
 	"license": "MIT",
 	"private": true,
-	"homepage": "https://github.com/nydelic/nufs#readme",
+	"homepage": "https://nydelic.github.io/nufs/",
 	"bugs": {
 		"url": "https://github.com/nydelic/nufs/issues"
 	},

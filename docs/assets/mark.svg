@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="nufs">
+  <style>
+    .ink { fill: #141413; }
+    .accent { fill: #d9381e; }
+    @media (prefers-color-scheme: dark) {
+      .ink { fill: #ebe9e2; }
+      .accent { fill: #ef5338; }
+    }
+  </style>
+  <g transform="translate(1 -4)">
+    <rect class="ink" x="2" y="25" width="12" height="6" />
+    <rect class="accent" x="18" y="12" width="7" height="32" />
+    <rect class="ink" x="29" y="15" width="16" height="6" />
+    <rect class="ink" x="29" y="25" width="7" height="6" />
+    <rect class="ink" x="39" y="25" width="6" height="6" opacity="0.32" />
+    <rect class="ink" x="29" y="35" width="11" height="6" />
+  </g>
+</svg>

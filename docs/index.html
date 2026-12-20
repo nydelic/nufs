@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>nufs — Type-safe, event-sourced real-time state</title>
+		<meta
+			name="description"
+			content="Neat User Flow State (nufs) — end-to-end type-safe, event-sourced real-time multi-user state engine for TypeScript with Immer patches, sequential command queues, per-user obfuscation, and Svelte 5 runes."
+		/>
+		<meta name="theme-color" content="#f6f5f0" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)" />
+		<link rel="icon" type="image/svg+xml" href="./assets/mark.svg" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<script>
+			(function () {
+				try {
+					var stored = localStorage.getItem('nufs-theme');
+					if (stored === 'light' || stored === 'dark') {
+						document.documentElement.dataset.theme = stored;
+					}
+				} catch (e) {}
+			})();
+		</script>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body id="top">
+		<header class="masthead">
+			<div class="container masthead-inner">
+				<div class="brand-group">
+					<a class="brand-link" href="#top" aria-label="nufs home">
+						<img
+							class="brand-logo brand-logo-light"
+							src="./assets/logo-light.svg"
+							alt="nufs"
+							width="116"
+							height="36"
+						/>
+						<img
+							class="brand-logo brand-logo-dark"
+							src="./assets/logo-dark.svg"
+							alt="nufs"
+							width="116"
+							height="36"
+						/>
+					</a>
+					<a
+						class="meta-tag"
+						href="https://github.com/nydelic/nufs/releases/latest"
+						target="_blank"
+						rel="noreferrer"
+						>v0.1 · MIT</a
+					>
+				</div>
+
+				<nav class="nav" aria-label="Primary">
+					<a href="#lifecycle">Lifecycle</a>
+					<a href="#walkthrough">Walkthrough</a>
+					<a href="#packages">Packages</a>
+					<a
+						class="nav-ext"
+						href="https://github.com/nydelic/nufs"
+						target="_blank"
+						rel="noreferrer"
+						>GitHub ↗</a
+					>
+					<a
+						class="nav-ext"
+						href="https://www.npmjs.com/org/nufs"
+						target="_blank"
+						rel="noreferrer"
+						>npm ↗</a
+					>
+					<button
+						type="button"
+						class="theme-toggle"
+						id="theme-toggle"
+						aria-label="Toggle color theme"
+					>
+						Dark
+					</button>
+				</nav>
+			</div>
+		</header>
+
+		<main>
+			<!-- Hero -->
+			<section class="hero">
+				<div class="container hero-grid">
+					<div class="hero-copy">
+						<p class="kicker">Neat User Flow State · Real-Time TypeScript Engine</p>
+						<h1>End-to-end type-safe, event-sourced real-time state.</h1>
+						<p class="lead">
+							A domain-agnostic WebSocket state engine with Immer patch event sourcing, sequential
+							per-instance command queues, per-user state obfuscation, and a Svelte 5 runes adapter.
+						</p>
+						<div class="hero-actions">
+							<a class="btn btn-primary" href="#walkthrough">Quick Start ↓</a>
+							<a
+								class="btn btn-secondary"
+								href="https://github.com/nydelic/nufs"
+								target="_blank"
+								rel="noreferrer"
+								>View on GitHub ↗</a
+							>
+						</div>
+						<p class="hero-credit">
+							Used in production by
+							<a href="https://github.com/nydelic/wealldo" target="_blank" rel="noreferrer"
+								>Wealldo ↗</a
+							>
+							— self-hostable household organization on SvelteKit + Node.
+						</p>
+					</div>
+
+					<aside class="hero-spec">
+						<div class="install-box">
+							<div class="install-tabs" role="tablist" aria-label="Package install command">
+								<button
+									type="button"
+									class="install-tab"
+									role="tab"
+									aria-selected="true"
+									data-install-tab="server"
+								>
+									Server
+								</button>
+								<button
+									type="button"
+									class="install-tab"
+									role="tab"
+									aria-selected="false"
+									data-install-tab="client"
+								>
+									Client
+								</button>
+								<button
+									type="button"
+									class="install-tab"
+									role="tab"
+									aria-selected="false"
+									data-install-tab="svelte"
+								>
+									Svelte 5
+								</button>
+								<button
+									type="button"
+									class="install-tab"
+									role="tab"
+									aria-selected="false"
+									data-install-tab="common"
+								>
+									Common
+								</button>
+							</div>
+							<div class="install-cmd-row">
+								<code id="install-cmd" class="install-cmd">pnpm add @nufs/server @nufs/common ws</code>
+								<button type="button" class="copy-btn" id="install-copy" aria-label="Copy command">
+									Copy
+								</button>
+							</div>
+						</div>
+
+						<dl class="spec-grid">
+							<div class="spec-cell">
+								<dt>Transport</dt>
+								<dd>Native <code>ws</code> &amp; WebSocket</dd>
+							</div>
+							<div class="spec-cell">
+								<dt>Concurrency</dt>
+								<dd><code>fastq</code> · 1 per instance</dd>
+							</div>
+							<div class="spec-cell">
+								<dt>Event Sourcing</dt>
+								<dd>Immer <code>Patch[]</code> replay</dd>
+							</div>
+							<div class="spec-cell">
+								<dt>Persistence</dt>
+								<dd>Storage-agnostic BYO</dd>
+							</div>
+						</dl>
+					</aside>
+				</div>
+			</section>
+
+			<!-- 01 / Command Lifecycle -->
+			<section class="section" id="lifecycle">
+				<div class="container">
+					<div class="section-head">
+						<div>
+							<p class="section-num">01 / Command Lifecycle</p>
+							<h2>One command at a time. Tailored state per user.</h2>
+						</div>
+						<p class="section-summary">
+							Every command dispatched to a store instance passes through a strict sequential queue,
+							records an Immer patch diff, and broadcasts a stripped per-user view. Raw server state
+							never leaves the server.
+						</p>
+					</div>
+
+					<div class="lifecycle-box">
+						<div class="step-controls">
+							<div class="step-tabs" role="tablist" aria-label="Command lifecycle steps">
+								<button
+									type="button"
+									class="step-tab"
+									role="tab"
+									aria-selected="true"
+									data-step="0"
+								>
+									<span class="step-idx">01</span>
+									<span class="step-name">Command</span>
+								</button>
+								<button
+									type="button"
+									class="step-tab"
+									role="tab"
+									aria-selected="false"
+									data-step="1"
+								>
+									<span class="step-idx">02</span>
+									<span class="step-name">Queue (1)</span>
+								</button>
+								<button
+									type="button"
+									class="step-tab"
+									role="tab"
+									aria-selected="false"
+									data-step="2"
+								>
+									<span class="step-idx">03</span>
+									<span class="step-name">Validate &amp; Mutate</span>
+								</button>
+								<button
+									type="button"
+									class="step-tab"
+									role="tab"
+									aria-selected="false"
+									data-step="3"
+								>
+									<span class="step-idx">04</span>
+									<span class="step-name">Patch Event</span>
+								</button>
+								<button
+									type="button"
+									class="step-tab"
+									role="tab"
+									aria-selected="false"
+									data-step="4"
+								>
+									<span class="step-idx">05</span>
+									<span class="step-name">Obfuscate &amp; Push</span>
+								</button>
+							</div>
+							<div class="step-arrows">
+								<button type="button" class="arrow-btn" id="step-prev" aria-label="Previous step">
+									← Prev
+								</button>
+								<button type="button" class="arrow-btn" id="step-next" aria-label="Next step">
+									Next →
+								</button>
+							</div>
+						</div>
+
+						<div class="step-caption">
+							<span class="step-badge" id="step-badge">STEP 01 / 05</span>
+							<p id="step-description">
+								Client A sends <code>{ id: "increment", data: { amount: 2 } }</code> over its
+								subscribed WebSocket connection to <code>ws://host/counter</code>.
+							</p>
+						</div>
+
+						<div class="inspector-grid">
+							<div class="inspector-pane">
+								<div class="pane-head">
+									<span>Authoritative Server State</span>
+									<span class="pane-tag" id="server-tag">SERVER ONLY</span>
+								</div>
+								<pre class="inspector-code" id="server-state-view"><code>{
+  "type": "counter",
+  "state": {
+    "count": 3,
+    "secretSeed": "s3cr3t"   // never sent to clients
+  },
+  "events": [
+    { "id": "increment", "diff": [{ "op": "replace", "path": ["count"], "value": 3 }] }
+  ]
+}</code></pre>
+							</div>
+
+							<div class="inspector-pane">
+								<div class="pane-head">
+									<span>Wire Protocol &amp; Per-User Views</span>
+									<span class="pane-tag pane-tag-accent" id="wire-tag">INBOUND</span>
+								</div>
+								<pre class="inspector-code" id="wire-view"><code>// Client A → Server (ws://host/counter)
+command: {
+  "id": "increment",
+  "data": { "amount": 2 }
+}
+
+// Room store/instance-1 subscribers:
+//   Client A  { count: 3 }   (waiting for ack)
+//   Client B  { count: 3 }   (idle)</code></pre>
+							</div>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<!-- 02 / End-to-End Walkthrough -->
+			<section class="section" id="walkthrough">
+				<div class="container">
+					<div class="section-head">
+						<div>
+							<p class="section-num">02 / End-to-End Walkthrough</p>
+							<h2>Declare once. Infer across server, wire, and UI.</h2>
+						</div>
+						<p class="section-summary">
+							Define your store contract with <code>ValidateStores</code> in
+							<code>@nufs/common</code>. Every validator, mutator, handler, client dispatch, and
+							offline test inherits strict types from the same schema.
+						</p>
+					</div>
+
+					<div class="code-shell">
+						<div class="code-bar">
+							<div class="code-tabs" role="tablist" aria-label="Walkthrough code tabs">
+								<button
+									type="button"
+									class="code-tab"
+									role="tab"
+									aria-selected="true"
+									aria-controls="panel-schema"
+									id="tab-schema"
+									data-code-tab="schema"
+								>
+									1. Schema
+								</button>
+								<button
+									type="button"
+									class="code-tab"
+									role="tab"
+									aria-selected="false"
+									aria-controls="panel-handler"
+									id="tab-handler"
+									data-code-tab="handler"
+								>
+									2. Handler
+								</button>
+								<button
+									type="button"
+									class="code-tab"
+									role="tab"
+									aria-selected="false"
+									aria-controls="panel-server"
+									id="tab-server"
+									data-code-tab="server"
+								>
+									3. Server
+								</button>
+								<button
+									type="button"
+									class="code-tab"
+									role="tab"
+									aria-selected="false"
+									aria-controls="panel-client"
+									id="tab-client"
+									data-code-tab="client"
+								>
+									4. Client / Svelte 5
+								</button>
+								<button
+									type="button"
+									class="code-tab"
+									role="tab"
+									aria-selected="false"
+									aria-controls="panel-test"
+									id="tab-test"
+									data-code-tab="test"
+								>
+									5. Mock Test
+								</button>
+							</div>
+							<button type="button" class="copy-btn" id="code-copy" aria-label="Copy code snippet">
+								Copy
+							</button>
+						</div>
+
+						<!-- 1. Schema -->
+						<div
+							class="code-panel"
+							role="tabpanel"
+							id="panel-schema"
+							aria-labelledby="tab-schema"
+							data-code-panel="schema"
+						>
+							<div class="code-meta">schema.ts · @nufs/common</div>
+							<pre><code><span class="tok-kw">import type</span> { <span class="tok-ty">ValidateStores</span> } <span class="tok-kw">from</span> <span class="tok-str">'@nufs/common'</span>;
+
+<span class="tok-kw">export type</span> <span class="tok-ty">AppStores</span> = <span class="tok-ty">ValidateStores</span>&lt;{
+	counter: {
+		state: { count: <span class="tok-ty">number</span>; secretSeed: <span class="tok-ty">string</span> };
+		<span class="tok-str">'obfuscated-state'</span>: { count: <span class="tok-ty">number</span> };
+		meta: { userId: <span class="tok-ty">string</span> };
+		<span class="tok-str">'validated-user'</span>: { id: <span class="tok-ty">string</span> };
+		create: {
+			payload: { initialCount: <span class="tok-ty">number</span> };
+			result: { instanceId: <span class="tok-ty">string</span> };
+		};
+		<span class="tok-str">'command-map'</span>: {
+			increment: {
+				data: { amount: <span class="tok-ty">number</span> };
+				result: <span class="tok-ty">number</span>;
+			};
+		};
+	};
+}&gt;;</code></pre>
+						</div>
+
+						<!-- 2. Handler -->
+						<div
+							class="code-panel"
+							role="tabpanel"
+							id="panel-handler"
+							aria-labelledby="tab-handler"
+							data-code-panel="handler"
+							hidden
+						>
+							<div class="code-meta">handlers.ts · @nufs/server</div>
+							<pre><code><span class="tok-kw">import</span> {
+	<span class="tok-ty">CommandValidationError</span>,
+	<span class="tok-fn">createCommandHandler</span>,
+	<span class="tok-fn">createCommandValidator</span>,
+	<span class="tok-fn">createMutator</span>
+} <span class="tok-kw">from</span> <span class="tok-str">'@nufs/server'</span>;
+<span class="tok-kw">import type</span> { <span class="tok-ty">AppStores</span> } <span class="tok-kw">from</span> <span class="tok-str">'./schema'</span>;
+
+<span class="tok-kw">const</span> isPositiveAmount = <span class="tok-fn">createCommandValidator</span>&lt;<span class="tok-ty">AppStores</span>, <span class="tok-str">'counter'</span>, <span class="tok-str">'increment'</span>&gt;(
+	({ commandData }) =&gt; {
+		<span class="tok-kw">if</span> (commandData.amount &lt;= <span class="tok-num">0</span>) {
+			<span class="tok-kw">throw new</span> <span class="tok-ty">CommandValidationError</span>(<span class="tok-str">'Amount must be greater than 0'</span>);
+		}
+	}
+);
+
+<span class="tok-kw">const</span> addAmount = <span class="tok-fn">createMutator</span>&lt;<span class="tok-ty">AppStores</span>, <span class="tok-str">'counter'</span>, <span class="tok-ty">number</span>, <span class="tok-str">'increment'</span>&gt;(
+	({ stateDraft }, amount) =&gt; {
+		stateDraft.count += amount;
+	}
+);
+
+<span class="tok-kw">export const</span> incrementHandler = <span class="tok-fn">createCommandHandler</span>&lt;<span class="tok-ty">AppStores</span>, <span class="tok-str">'counter'</span>, <span class="tok-str">'increment'</span>&gt;(
+	<span class="tok-str">'increment'</span>,
+	<span class="tok-kw">async</span> ({ state, commandData, validateCommand, mut }) =&gt; {
+		<span class="tok-fn">validateCommand</span>(isPositiveAmount);
+		<span class="tok-fn">mut</span>(addAmount, commandData.amount);
+		<span class="tok-kw">return</span> state.current.count;
+	}
+);</code></pre>
+						</div>
+
+						<!-- 3. Server -->
+						<div
+							class="code-panel"
+							role="tabpanel"
+							id="panel-server"
+							aria-labelledby="tab-server"
+							data-code-panel="server"
+							hidden
+						>
+							<div class="code-meta">server.ts · @nufs/server + ws</div>
+							<pre><code><span class="tok-kw">import</span> { <span class="tok-ty">WebSocketServer</span> } <span class="tok-kw">from</span> <span class="tok-str">'ws'</span>;
+<span class="tok-kw">import</span> { <span class="tok-fn">createNufsWsServer</span>, <span class="tok-kw">type</span> <span class="tok-ty">StoreDefinitions</span>, <span class="tok-kw">type</span> <span class="tok-ty">StoreInstance</span> } <span class="tok-kw">from</span> <span class="tok-str">'@nufs/server'</span>;
+<span class="tok-kw">import type</span> { <span class="tok-ty">AppStores</span> } <span class="tok-kw">from</span> <span class="tok-str">'./schema'</span>;
+<span class="tok-kw">import</span> { incrementHandler } <span class="tok-kw">from</span> <span class="tok-str">'./handlers'</span>;
+
+<span class="tok-kw">const</span> instances = <span class="tok-kw">new</span> <span class="tok-ty">Map</span>&lt;<span class="tok-ty">string</span>, <span class="tok-ty">StoreInstance</span>&lt;<span class="tok-ty">AppStores</span>, <span class="tok-str">'counter'</span>&gt;&gt;();
+
+<span class="tok-kw">const</span> storeDefinitions: <span class="tok-ty">StoreDefinitions</span>&lt;<span class="tok-ty">AppStores</span>&gt; = {
+	counter: {
+		handlers: { increment: incrementHandler },
+		auth: {
+			validateConnection: <span class="tok-kw">async</span> (_socketId, parsedUrl) =&gt; {
+				<span class="tok-kw">const</span> token = parsedUrl.query.token;
+				<span class="tok-kw">return typeof</span> token === <span class="tok-str">'string'</span> ? { id: token } : <span class="tok-kw">false</span>;
+			}
+		},
+		storage: {
+			createNewInstance: <span class="tok-kw">async</span> (_user, payload) =&gt; {
+				<span class="tok-kw">const</span> instanceId = crypto.<span class="tok-fn">randomUUID</span>();
+				instances.<span class="tok-fn">set</span>(instanceId, {
+					type: <span class="tok-str">'counter'</span>,
+					initial: { count: payload.initialCount, secretSeed: <span class="tok-str">'hidden'</span> },
+					events: []
+				});
+				<span class="tok-kw">return</span> { success: <span class="tok-kw">true</span>, result: { instanceId } };
+			},
+			retrieveInstanceById: <span class="tok-kw">async</span> (id) =&gt; {
+				<span class="tok-kw">const</span> instance = instances.<span class="tok-fn">get</span>(id);
+				<span class="tok-kw">if</span> (!instance) <span class="tok-kw">throw new</span> <span class="tok-ty">Error</span>(<span class="tok-str">'Instance not found'</span>);
+				<span class="tok-kw">return</span> instance;
+			},
+			persistStoreInstance: <span class="tok-kw">async</span> (id, instance) =&gt; {
+				instances.<span class="tok-fn">set</span>(id, instance);
+			}
+		},
+		aggregators: {
+			buildMeta: <span class="tok-kw">async</span> (_instanceId, user) =&gt; ({ userId: user.id }),
+			buildObfuscatedState: ({ state }) =&gt; ({ count: state.count })
+		}
+	}
+};
+
+<span class="tok-kw">const</span> wss = <span class="tok-kw">new</span> <span class="tok-ty">WebSocketServer</span>({ port: <span class="tok-num">3000</span> });
+<span class="tok-fn">createNufsWsServer</span>&lt;<span class="tok-ty">AppStores</span>&gt;(wss, {
+	controlMap: storeDefinitions,
+	config: { counter: { enableImpersonation: <span class="tok-kw">false</span> } }
+});</code></pre>
+						</div>
+
+						<!-- 4. Client / Svelte 5 -->
+						<div
+							class="code-panel"
+							role="tabpanel"
+							id="panel-client"
+							aria-labelledby="tab-client"
+							data-code-panel="client"
+							hidden
+						>
+							<div class="code-meta">client.ts · @nufs/client &amp; @nufs/client-svelte</div>
+							<pre><code><span class="tok-cm">// Framework-agnostic (@nufs/client)</span>
+<span class="tok-kw">import</span> { <span class="tok-fn">createNufsStoreClient</span> } <span class="tok-kw">from</span> <span class="tok-str">'@nufs/client'</span>;
+<span class="tok-kw">import type</span> { <span class="tok-ty">AppStores</span> } <span class="tok-kw">from</span> <span class="tok-str">'./schema'</span>;
+
+<span class="tok-kw">await</span> <span class="tok-fn">createNufsStoreClient</span>&lt;<span class="tok-ty">AppStores</span>, <span class="tok-str">'counter'</span>&gt;(
+	<span class="tok-str">'ws://localhost:3000'</span>,
+	<span class="tok-str">'counter'</span>,
+	<span class="tok-num">5</span>,
+	() =&gt; ({ token: <span class="tok-str">'user-1'</span> }),
+	(client) =&gt; {
+		client.<span class="tok-fn">addEventListener</span>(<span class="tok-str">'stateUpdate'</span>, (nextState) =&gt; {
+			console.<span class="tok-fn">log</span>(<span class="tok-str">'Updated:'</span>, nextState);
+		});
+		client.<span class="tok-fn">onOpen</span>(() =&gt; {
+			client.<span class="tok-fn">send</span>(<span class="tok-str">'subscribe'</span>, <span class="tok-str">'instance-1'</span>, () =&gt; {
+				client.<span class="tok-fn">send</span>(<span class="tok-str">'command'</span>, { id: <span class="tok-str">'increment'</span>, data: { amount: <span class="tok-num">2</span> } }, (ack) =&gt; {
+					console.<span class="tok-fn">log</span>(<span class="tok-str">'Ack:'</span>, ack);
+				});
+			});
+		});
+	}
+);
+
+<span class="tok-cm">// Svelte 5 runes (@nufs/client-svelte)</span>
+<span class="tok-kw">import</span> { <span class="tok-ty">StoreContextContainer</span>, <span class="tok-fn">setupContext</span> } <span class="tok-kw">from</span> <span class="tok-str">'@nufs/client-svelte'</span>;
+
+<span class="tok-kw">export const</span> counterCtx = <span class="tok-kw">new</span> <span class="tok-ty">StoreContextContainer</span>&lt;<span class="tok-ty">AppStores</span>, <span class="tok-str">'counter'</span>, { userId: <span class="tok-ty">string</span> }&gt;(
+	<span class="tok-str">'counter'</span>
+);
+
+<span class="tok-fn">setupContext</span>({
+	storeId: <span class="tok-str">'counter'</span>,
+	storeCtx: counterCtx,
+	initialMeta: { userId: <span class="tok-str">'user-1'</span> },
+	serverOrigin: <span class="tok-str">'ws://localhost:3000'</span>,
+	buildConnectionQuery: () =&gt; ({ token: <span class="tok-str">'user-1'</span> }),
+	onClientReady: (client, subscribe) =&gt; client.<span class="tok-fn">onOpen</span>(() =&gt; <span class="tok-fn">subscribe</span>(<span class="tok-str">'instance-1'</span>)),
+	onSubscribed: () =&gt; console.<span class="tok-fn">log</span>(<span class="tok-str">'Subscribed'</span>),
+	onReject: () =&gt; console.<span class="tok-fn">error</span>(<span class="tok-str">'Subscription rejected'</span>)
+});</code></pre>
+						</div>
+
+						<!-- 5. Mock Test -->
+						<div
+							class="code-panel"
+							role="tabpanel"
+							id="panel-test"
+							aria-labelledby="tab-test"
+							data-code-panel="test"
+							hidden
+						>
+							<div class="code-meta">counter.test.ts · @nufs/server (no WebSocket or DB)</div>
+							<pre><code><span class="tok-kw">import</span> { <span class="tok-fn">createMockRunner</span> } <span class="tok-kw">from</span> <span class="tok-str">'@nufs/server'</span>;
+
+<span class="tok-kw">const</span> runner = <span class="tok-fn">createMockRunner</span>(
+	storeDefinitions,
+	<span class="tok-str">'counter'</span>,
+	() =&gt; ({
+		mockedInstance: {
+			type: <span class="tok-str">'counter'</span>,
+			initial: { count: <span class="tok-num">0</span>, secretSeed: <span class="tok-str">'test'</span> },
+			events: []
+		}
+	}),
+	(userId: <span class="tok-ty">string</span>) =&gt; ({ userId })
+);
+
+runner.<span class="tok-fn">reset</span>([
+	{
+		description: <span class="tok-str">'Increment by 3'</span>,
+		meta: <span class="tok-str">'user-1'</span>,
+		command: { id: <span class="tok-str">'increment'</span>, data: { amount: <span class="tok-num">3</span> } }
+	}
+]);
+
+<span class="tok-kw">await</span> runner.<span class="tok-fn">continue</span>();
+
+<span class="tok-kw">const</span> [before, after] = runner.<span class="tok-fn">compareSnapshots</span>(({ state }) =&gt; state.count);
+<span class="tok-cm">// before === 0, after === 3</span></code></pre>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<!-- 03 / Packages & Architecture -->
+			<section class="section" id="packages">
+				<div class="container">
+					<div class="section-head">
+						<div>
+							<p class="section-num">03 / Packages &amp; Architecture</p>
+							<h2>Four focused packages. Zero domain lock-in.</h2>
+						</div>
+						<p class="section-summary">
+							Use only the packages your runtime needs. Shared types carry zero runtime overhead.
+						</p>
+					</div>
+
+					<div class="pkg-table" role="region" aria-label="Nufs packages">
+						<div class="pkg-row pkg-head" aria-hidden="true">
+							<span>Package</span>
+							<span>Role</span>
+							<span>Key Exports</span>
+							<span>Links</span>
+						</div>
+
+						<div class="pkg-row">
+							<div class="pkg-name">
+								<code>@nufs/common</code>
+								<span class="pkg-note">Zero runtime</span>
+							</div>
+							<p class="pkg-desc">
+								Pure TypeScript store schema contracts and wire-protocol event shapes shared across
+								server and clients.
+							</p>
+							<div class="pkg-exports">
+								<code>Stores</code> <code>ValidateStores</code> <code>Command</code>
+							</div>
+							<div class="pkg-links">
+								<a
+									href="https://www.npmjs.com/package/@nufs/common"
+									target="_blank"
+									rel="noreferrer"
+									>npm ↗</a
+								>
+								<a
+									href="https://github.com/nydelic/nufs/tree/main/common"
+									target="_blank"
+									rel="noreferrer"
+									>source ↗</a
+								>
+							</div>
+						</div>
+
+						<div class="pkg-row">
+							<div class="pkg-name">
+								<code>@nufs/server</code>
+								<span class="pkg-note">ws · immer · fastq</span>
+							</div>
+							<p class="pkg-desc">
+								Node.js WebSocket state engine with handler, validator, and mutator factories,
+								blocking or non-blocking lifecycle hooks, and offline test runner.
+							</p>
+							<div class="pkg-exports">
+								<code>createNufsWsServer</code> <code>createCommandHandler</code>
+								<code>createMockRunner</code>
+							</div>
+							<div class="pkg-links">
+								<a
+									href="https://www.npmjs.com/package/@nufs/server"
+									target="_blank"
+									rel="noreferrer"
+									>npm ↗</a
+								>
+								<a
+									href="https://github.com/nydelic/nufs/tree/main/server"
+									target="_blank"
+									rel="noreferrer"
+									>source ↗</a
+								>
+							</div>
+						</div>
+
+						<div class="pkg-row">
+							<div class="pkg-name">
+								<code>@nufs/client</code>
+								<span class="pkg-note">Browser WebSocket</span>
+							</div>
+							<p class="pkg-desc">
+								Framework-agnostic typed WebSocket client with callback acknowledgements, async
+								connection query builders, and automatic reconnection retries.
+							</p>
+							<div class="pkg-exports">
+								<code>createNufsStoreClient</code> <code>nufs.enableDebug</code>
+							</div>
+							<div class="pkg-links">
+								<a
+									href="https://www.npmjs.com/package/@nufs/client"
+									target="_blank"
+									rel="noreferrer"
+									>npm ↗</a
+								>
+								<a
+									href="https://github.com/nydelic/nufs/tree/main/client"
+									target="_blank"
+									rel="noreferrer"
+									>source ↗</a
+								>
+							</div>
+						</div>
+
+						<div class="pkg-row">
+							<div class="pkg-name">
+								<code>@nufs/client-svelte</code>
+								<span class="pkg-note">Svelte 5 runes</span>
+							</div>
+							<p class="pkg-desc">
+								Reactive wrapper backed by <code>$state</code> runes exposing live connection status
+								and obfuscated state updates directly inside Svelte 5 components.
+							</p>
+							<div class="pkg-exports">
+								<code>StoreContextContainer</code> <code>setupContext</code>
+							</div>
+							<div class="pkg-links">
+								<a
+									href="https://www.npmjs.com/package/@nufs/client-svelte"
+									target="_blank"
+									rel="noreferrer"
+									>npm ↗</a
+								>
+								<a
+									href="https://github.com/nydelic/nufs/tree/main/client-svelte"
+									target="_blank"
+									rel="noreferrer"
+									>source ↗</a
+								>
+							</div>
+						</div>
+					</div>
+
+					<div class="principles-grid">
+						<article class="principle">
+							<h3>Deterministic Offline Testing</h3>
+							<p>
+								Step through multi-command flows and diff state snapshots with
+								<code>createMockRunner</code> — no WebSocket server, sockets, or database required.
+							</p>
+						</article>
+						<article class="principle">
+							<h3>Strict Domain Agnosticism</h3>
+							<p>
+								Bring PostgreSQL, SQLite, Redis, or an in-memory map via
+								<code>StoreDefinitions.storage</code>. Nufs owns queuing, patch generation, and
+								broadcasting.
+							</p>
+						</article>
+						<article class="principle">
+							<h3>Production Proven</h3>
+							<p>
+								Powers real-time multi-user state sync in
+								<a href="https://github.com/nydelic/wealldo" target="_blank" rel="noreferrer"
+									>Wealldo ↗</a
+								>, an open-source self-hostable household app built with SvelteKit and Node.
+							</p>
+						</article>
+					</div>
+				</div>
+			</section>
+		</main>
+
+		<footer class="footer">
+			<div class="container footer-inner">
+				<div class="footer-brand">
+					<svg
+						class="footer-mark"
+						viewBox="0 0 48 48"
+						width="22"
+						height="22"
+						aria-hidden="true"
+					>
+						<g transform="translate(1 -4)">
+							<rect class="mark-ink" x="2" y="25" width="12" height="6" />
+							<rect class="mark-accent" x="18" y="12" width="7" height="32" />
+							<rect class="mark-ink" x="29" y="15" width="16" height="6" />
+							<rect class="mark-ink" x="29" y="25" width="7" height="6" />
+							<rect class="mark-ink" x="39" y="25" width="6" height="6" opacity="0.32" />
+							<rect class="mark-ink" x="29" y="35" width="11" height="6" />
+						</g>
+					</svg>
+					<span><strong>nufs</strong> · MIT License · Made in Switzerland</span>
+				</div>
+				<div class="footer-links">
+					<a href="https://github.com/nydelic/nufs" target="_blank" rel="noreferrer">GitHub</a>
+					<a href="https://www.npmjs.com/org/nufs" target="_blank" rel="noreferrer">npm</a>
+					<a href="https://github.com/nydelic/nufs/releases" target="_blank" rel="noreferrer"
+						>Releases</a
+					>
+					<a href="https://github.com/nydelic/nufs/issues" target="_blank" rel="noreferrer"
+						>Issues</a
+					>
+					<a href="https://buymeacoffee.com/josias_r" target="_blank" rel="noreferrer"
+						>Buy Me a Coffee</a
+					>
+				</div>
+			</div>
+		</footer>
+
+		<script src="./main.js" defer></script>
+	</body>
+</html>
