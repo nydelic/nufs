@@ -2,7 +2,7 @@
 	"name": "@nufs/client-svelte",
 	"description": "Svelte 5 runes reactive client adapter for the Nufs real-time state engine.",
 	"type": "module",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"author": "Josias Ribi <contact@josias.me> (https://josias.me/)",
 	"license": "MIT",
 	"homepage": "https://github.com/nydelic/nufs#readme",

@@ -2,7 +2,7 @@
 	"name": "@nufs/server",
 	"description": "Node.js real-time multi-user state engine for Nufs built on ws, Immer patches, and fastq.",
 	"type": "module",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"author": "Josias Ribi <contact@josias.me> (https://josias.me/)",
 	"license": "MIT",
 	"homepage": "https://github.com/nydelic/nufs#readme",
