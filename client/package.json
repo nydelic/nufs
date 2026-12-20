@@ -2,7 +2,7 @@
 	"name": "@nufs/client",
 	"description": "Framework-agnostic, strictly typed WebSocket client for the Nufs state engine.",
 	"type": "module",
-	"version": "0.0.1",
+	"version": "0.1.0",
 	"author": "Josias Ribi <contact@josias.me> (https://josias.me/)",
 	"license": "MIT",
 	"homepage": "https://github.com/nydelic/nufs#readme",
