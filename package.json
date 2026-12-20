@@ -1,6 +1,6 @@
 {
 	"name": "@nufs/root",
-	"version": "0.0.1",
+	"version": "0.1.0",
 	"author": "Josias Ribi <contact@josias.me> (https://josias.me/)",
 	"description": "Neat User Flow State (NUFS) — a domain-agnostic, end-to-end type-safe real-time multi-user state engine.",
 	"type": "module",
