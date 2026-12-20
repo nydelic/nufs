@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/nydelic/nufs/compare/v0.1.0...v0.1.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* trigger patch release to verify npm OIDC publishing ([735a8a0](https://github.com/nydelic/nufs/commit/735a8a06d973a0bd685a45f168a120b88552d244))
+
 ## 0.1.0 (2026-12-20)
 
 
